@@ -17,11 +17,17 @@ func test_catalog_matches_vehicle_defs() -> void:
 
 
 func test_gdd_table_numbers() -> void:
-	# GDD §6.3 for the four zone A cars.
+	# GDD §6.3: all 12 cars.
 	var table := {
 		"pico_city": [0, 1, 160.0, 9.0, 1100.0, "FWD"], "vela_sedan": [3500, 1, 185.0, 7.5, 1350.0, "FWD"],
-		"kestrel_gt": [18000, 4, 225.0, 5.5, 1300.0, "RWD"], "taiga_r4": [30000, 7, 205.0, 4.8, 1250.0, "AWD"],
+		"kestrel_gt": [18000, 4, 225.0, 5.5, 1300.0, "RWD"], "zephyr_rs": [24000, 6, 235.0, 5.0, 1250.0, "AWD"],
+		"apex_v10": [90000, 12, 300.0, 3.2, 1500.0, "RWD"], "volta_x": [120000, 15, 310.0, 3.0, 1450.0, "AWD"],
+		"taiga_r4": [30000, 7, 205.0, 4.8, 1250.0, "AWD"], "fjord_wrx": [38000, 9, 215.0, 4.6, 1280.0, "AWD"],
+		"bison_4x4": [22000, 5, 175.0, 7.0, 2100.0, "AWD"], "ridge_raider": [32000, 8, 185.0, 6.5, 1900.0, "AWD"],
+		"thunder_v8": [45000, 10, 255.0, 4.5, 1700.0, "RWD"], "brawler_ss": [55000, 13, 265.0, 4.2, 1750.0, "RWD"],
 	}
+	check_eq(VehicleRegistry.all().size(), 12, "12 cars (GDD §6.3)")
+	check(is_equal_approx(VehicleRegistry.get_def("brawler_ss").nitro_efficiency, 1.2), "Brawler SS: nitro +20 %")
 	for id: String in table:
 		var d := VehicleRegistry.get_def(id)
 		var t: Array = table[id]

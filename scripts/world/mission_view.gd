@@ -13,9 +13,13 @@ const GATE_HEIGHT := 5.0
 
 var net: NetClient
 var defs: Array[MissionDef] = []
+## Rescue (M6): the broken car and the tow rope. car_of_slot(slot) -> Node3D or null.
+var car_of_slot: Callable
 var _markers := {} # mission id -> Node3D
 var _gates: Array[Node3D] = []
 var _gate_key := ""
+var _wreck: Node3D
+var _rope: MeshInstance3D
 
 
 func setup(p_net: NetClient, map_id: String) -> void:
@@ -80,8 +84,68 @@ func refresh() -> void:
 			_build_gate(g, d, cp_i, 1.0 if i == 0 else 0.35)
 
 
+func _process(delta: float) -> void:
+	if net == null:
+		return
+	var obj: Vector3 = net.mission.get("obj", Vector3.INF)
+	var show := obj != Vector3.INF and net.mission_phase() == Mission.Phase.RUNNING
+	if not show:
+		if _wreck != null:
+			_wreck.visible = false
+			_rope.visible = false
+		return
+	if _wreck == null:
+		_build_wreck()
+	_wreck.visible = true
+	var target := obj + Vector3.UP * 0.4
+	if _wreck.global_position.distance_to(target) > 30.0:
+		_wreck.global_position = target
+	else:
+		_wreck.global_position = _wreck.global_position.lerp(target, clampf(delta * 6.0, 0.0, 1.0))
+	var slot := int(net.mission.get("obj_slot", 255))
+	var tower: Node3D = car_of_slot.call(slot) if slot != 255 and car_of_slot.is_valid() else null
+	_rope.visible = tower != null and is_instance_valid(tower)
+	if _rope.visible:
+		var dir := tower.global_position - _wreck.global_position
+		dir.y = 0.0
+		if dir.length() > 0.5:
+			_wreck.look_at(_wreck.global_position + dir, Vector3.UP)
+		var im := _rope.mesh as ImmediateMesh
+		im.clear_surfaces()
+		im.surface_begin(Mesh.PRIMITIVE_LINES)
+		im.surface_add_vertex(_wreck.global_position + Vector3.UP * 0.4)
+		im.surface_add_vertex(tower.global_position + Vector3.UP * 0.3)
+		im.surface_end()
+
+
+func _build_wreck() -> void:
+	var def := VehicleRegistry.get_def("vela_sedan")
+	_wreck = CarMeshGen.build_body(def, Color(0.45, 0.42, 0.4))
+	_wreck.name = "Wreck"
+	add_child(_wreck)
+	var wm := CarMeshGen.wheel_mesh(def.wheel_radius, def.wheel_width)
+	for i in 4:
+		var w := MeshInstance3D.new()
+		w.mesh = wm
+		var side := -1.0 if i % 2 == 0 else 1.0
+		w.position = Vector3(side * def.track_width * 0.5, def.wheel_radius - def.ride_height, (-1.0 if i < 2 else 1.0) * def.wheelbase * 0.5)
+		if side < 0.0:
+			w.rotation_degrees.y = 180.0
+		_wreck.add_child(w)
+	var warn := _label(tr("MISSION_WRECK"), Vector3(0, 3.2, 0), Color(1.0, 0.6, 0.3))
+	_wreck.add_child(warn)
+	_rope = MeshInstance3D.new()
+	_rope.mesh = ImmediateMesh.new()
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(0.95, 0.85, 0.2)
+	_rope.material_override = mat
+	_rope.top_level = true
+	add_child(_rope)
+
+
 func _next_index(d: MissionDef) -> int:
-	if d.is_rally():
+	if d.is_rally() or d.type == MissionDef.TYPE_CONVOY:
 		return int(net.mission.get("team_next", 0))
 	return int(net.mission_me().get("next", 0))
 

@@ -1,7 +1,7 @@
 {
  "id": "coastal_sprint_01",
  "type": "sprint",
- "map": "coastal",
+ "map": "region",
  "zone": "coastal",
  "name_key": "MISSION_COASTAL_SPRINT_01",
  "min_players": 1,

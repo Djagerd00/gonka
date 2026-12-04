@@ -535,3 +535,101 @@ func test_secret_found_once_per_player() -> void:
 	h.run_until(func() -> bool: return a.d >= 400.0, 400)
 	check_eq(h.jobs.size(), 1, "the same player does not get it twice in a session")
 	check(road != null, "road")
+
+
+# --- M6 modes ---------------------------------------------------------------------------
+
+func test_offroad_challenge_does_not_punish_leaving_the_road() -> void:
+	var def := _loop_def("offroad", {})
+	var h := _solo(def)
+	var a: Variant = h.bots[10]
+	a.lateral = 9.0 # beside the road, still through the checkpoints (radius 12)
+	check(h.run_until(func() -> bool: return not h.results.is_empty(), 3000), "results")
+	check_eq(int(h.results["outcome"]), Mission.Outcome.SUCCESS, "offroad challenge done")
+	check_near(float(h.results["rows"][0]["scores"][3]), 1.0, 0.001, "route score stays 1.0 off the road")
+
+
+func test_convoy_close_succeeds_and_broken_convoy_fails() -> void:
+	for spread: float in [5.0, 30.0]:
+		var def := _loop_def("convoy", {"min_players": 2, "max_players": 2})
+		var h := Harness.new()
+		var keep: Array[MissionDef] = [def]
+		h.dir.use_defs(keep)
+		var a: Variant = h.add_bot(10, 20.0, 22.0)
+		var b: Variant = h.add_bot(11, 34.0, 22.0)
+		a.target_d = 106.0
+		b.target_d = 114.0
+		check(h.run_until(func() -> bool: return h.phase() == Mission.Phase.RUNNING, 2000), "convoy running")
+		var lead: Variant = a if h.dir.run.members[0].grid == 0 and h.dir.run.members[0].identity == "dev:a" else b
+		var follow: Variant = b if lead == a else a
+		lead.target_d = INF
+		follow.target_d = INF
+		follow.speed = 22.0 if spread < 10.0 else 12.0 # the slow follower falls back
+		for _i in 3000:
+			if not h.results.is_empty():
+				break
+			if lead.d > 769.0:
+				lead.target_d = 769.0
+			if follow.d > 769.0:
+				follow.target_d = 769.0
+			h.step()
+		check(not h.results.is_empty(), "results (spread %.0f)" % spread)
+		var want := Mission.Outcome.SUCCESS if spread < 10.0 else Mission.Outcome.FAIL_TEAM
+		check_eq(int(h.results.get("outcome", 0)), want, "convoy outcome with a %s follower" % ("close" if spread < 10.0 else "slow"))
+
+
+func _rescue_run(speed_after_hook: float) -> Harness:
+	var def := _loop_def("rescue", {"min_players": 1, "max_players": 2, "wreck": {"road": "loop", "d": 260},
+		"checkpoints": [{"road": "loop", "d": 520, "radius": 12}]})
+	var h := _solo(def, 15.0)
+	var a: Variant = h.bots[10]
+	a.target_d = 256.0 # stop right at the broken car
+	check(h.run_until(func() -> bool: return h.count_events(Mission.Ev.TOW_ATTACHED) == 1, 1500), "rope hooked after stopping next to it")
+	check((h.dir.run as MissionRescue).tower == "dev:a", "Ann is towing")
+	a.speed = speed_after_hook
+	a.target_d = 540.0
+	return h
+
+
+func test_rescue_gentle_tow_reaches_the_workshop() -> void:
+	var h := _rescue_run(15.0) # 54 km/h
+	var run := h.dir.run as MissionRescue
+	for _i in 60:
+		h.step()
+	var a: Variant = h.bots[10]
+	check(run.wreck.distance_to(a.position()) < 9.0, "the broken car follows on the rope")
+	check(h.run_until(func() -> bool: return not h.results.is_empty(), 2000), "results")
+	check_eq(int(h.results["outcome"]), Mission.Outcome.SUCCESS, "delivered to the workshop")
+	check_eq(h.count_events(Mission.Ev.TOW_BROKEN), 0, "rope never broke")
+
+
+func test_rescue_rope_breaks_when_too_fast() -> void:
+	var h := _rescue_run(28.0) # 100 km/h
+	var run := h.dir.run as MissionRescue
+	check(h.run_until(func() -> bool: return h.count_events(Mission.Ev.TOW_BROKEN) == 1, 600), "rope breaks above 70 km/h")
+	var left_at := run.wreck
+	for _i in 40:
+		h.step()
+	check(run.wreck.distance_to(left_at) < 0.1, "the broken car stays where the rope broke")
+	check_eq(run.tower, "", "nobody tows it now")
+	var st := run.state()
+	check(st["obj"] != Vector3.INF and int(st["obj_slot"]) == 255, "state: wreck position, no tower")
+
+
+func test_region_start_zones_do_not_overlap() -> void:
+	var defs := MissionRegistry.for_map("region")
+	check(defs.size() >= 17, "zone A + B + C missions (%d)" % defs.size())
+	var map: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/maps/region.json"))
+	for i in defs.size():
+		for j in range(i + 1, defs.size()):
+			var dist := defs[i].start_pos.distance_to(defs[j].start_pos)
+			check(dist > defs[i].start_radius + defs[j].start_radius + 10.0, "%s / %s starts %.0f m apart" % [defs[i].id, defs[j].id, dist])
+		for pl: Dictionary in map.get("places", []):
+			var p: Array = pl["pos"]
+			var d := Vector2(defs[i].start_pos.x - float(p[0]), defs[i].start_pos.z - float(p[1])).length()
+			check(d > defs[i].start_radius + float(pl["radius"]), "%s start clear of %s" % [defs[i].id, pl["id"]])
+	var types := {}
+	for d in defs:
+		types[d.type] = true
+	for t in MissionDef.TYPES:
+		check(types.has(t), "the region has a %s mission" % t)

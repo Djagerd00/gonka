@@ -147,6 +147,8 @@ func _build() -> void:
 			_update_cached_profile(mine)
 		else:
 			notes.append(tr("RESULTS_NOT_SAVED"))
+		if bool(mine.get("record", false)):
+			notes.append(tr("RESULTS_RECORD"))
 		if bool(mine["level_up"]):
 			notes.append(tr("RESULTS_LEVEL_UP") % int(mine["level"]))
 		var note := UiTheme.make_label("\n".join(notes), 22, UiTheme.TEXT_DIM)

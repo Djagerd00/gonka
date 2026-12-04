@@ -1,7 +1,7 @@
 {
  "id": "coastal_rally_01",
  "type": "checkpoint_rally",
- "map": "coastal",
+ "map": "region",
  "zone": "coastal",
  "name_key": "MISSION_COASTAL_RALLY_01",
  "min_players": 2,

@@ -171,6 +171,16 @@ func _show_running(d: MissionDef) -> void:
 			if hold > 0.0:
 				_hold.visible = true
 				_hold.value = clampf((hold + float(net.now_ms() - net.mission_rx_ms)) / (d.paired_hold_s * 1000.0), 0.0, 1.0)
+		elif d.type == MissionDef.TYPE_CONVOY:
+			goal = tr("MISSION_GOAL_CONVOY") % [idx + 1, total, int(me.get("cargo", 0))]
+		elif d.type == MissionDef.TYPE_RESCUE:
+			var towing := int(net.mission.get("obj_slot", 255))
+			if towing == 255:
+				goal = tr("MISSION_GOAL_RESCUE_FIND")
+			elif towing == net.slot:
+				goal = tr("MISSION_GOAL_RESCUE_TOW")
+			else:
+				goal = tr("MISSION_GOAL_RESCUE_ESCORT")
 		elif d.type == MissionDef.TYPE_DELIVERY:
 			goal = tr("MISSION_GOAL_DELIVER") % [idx + 1, total, int(me.get("cargo", 100))]
 		elif d.type == MissionDef.TYPE_CIRCUIT and d.lap_size > 0:
@@ -180,7 +190,11 @@ func _show_running(d: MissionDef) -> void:
 		else:
 			goal = tr("MISSION_GOAL_CP") % [idx + 1, total]
 		var target := view.current_target()
-		if target != null:
+		var obj: Vector3 = net.mission.get("obj", Vector3.INF)
+		if d.type == MissionDef.TYPE_RESCUE and int(net.mission.get("obj_slot", 255)) != net.slot and obj != Vector3.INF:
+			_arrow.visible = true
+			_arrow.update_target(obj, car.global_position, get_viewport().get_camera_3d())
+		elif target != null:
 			_arrow.visible = true
 			_arrow.update_target(target.pos, car.global_position, get_viewport().get_camera_3d())
 	_show_panel(d, timer, goal)

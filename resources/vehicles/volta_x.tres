@@ -1,0 +1,58 @@
+[gd_resource type="Resource" script_class="VehicleDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_def.gd" id="1_vdef"]
+
+[resource]
+script = ExtResource("1_vdef")
+id = "volta_x"
+display_name_key = "CAR_VOLTA_X"
+category = "super"
+price = 120000
+unlock_level = 15
+mass_kg = 1450.0
+top_speed_kph = 310.0
+accel_0_100_s = 3.0
+engine_power = 900.0
+brake_force = 1.5
+drive = "AWD"
+gear_ratios = PackedFloat32Array(1.6, 1.0)
+idle_rpm = 1500.0
+redline_rpm = 12000.0
+nitro_efficiency = 1.0
+steering_max_deg = 30.0
+steering_speed = 1.15
+grip_front = 1.16
+grip_rear = 1.16
+stability = 0.9
+drift_assist = 0.8
+offroad_ability = 0.15
+suspension_stiffness = 2.4
+suspension_damping = 0.5
+ride_height = 0.2
+wheel_radius = 0.34
+wheel_width = 0.27
+wheelbase = 2.8
+track_width = 1.66
+mount_height = 0.0
+body_size = Vector3(1.96, 1.0, 4.6)
+body_center = Vector3(0, 0.18, 0)
+center_of_mass = Vector3(0, -0.32, 0)
+mesh_style = "wedge"
+body_shape = {
+"roof": 0.64,
+"hood": 0.26,
+"belt": 0.2,
+"roof_back": 0.95,
+"glass_back": 0.55,
+"windshield_z": -0.5,
+"roof_front_z": -0.05,
+"hood_front": 0.1
+}
+color_slots = PackedColorArray(0.92, 0.94, 0.97, 1, 0.12, 0.45, 0.75, 1)
+engine_sound_profile = {
+"cylinders": 12,
+"harmonics": [1.0, 0.2, 0.1, 0.05, 0.02],
+"lope": 0.0,
+"noise": 0.02,
+"volume": 0.7
+}

@@ -9,7 +9,12 @@ const TYPE_SPRINT := "sprint"
 const TYPE_RALLY := "checkpoint_rally"
 const TYPE_DELIVERY := "delivery"
 const TYPE_CIRCUIT := "circuit"
-const TYPES: Array[String] = [TYPE_SPRINT, TYPE_RALLY, TYPE_DELIVERY, TYPE_CIRCUIT]
+const TYPE_OFFROAD := "offroad"
+const TYPE_TIME_ATTACK := "time_attack"
+const TYPE_CONVOY := "convoy"
+const TYPE_RESCUE := "rescue"
+const TYPES: Array[String] = [TYPE_SPRINT, TYPE_RALLY, TYPE_DELIVERY, TYPE_CIRCUIT, TYPE_OFFROAD, TYPE_TIME_ATTACK,
+	TYPE_CONVOY, TYPE_RESCUE]
 ## Delivery cargo kinds (GDD §8.2): damage sensitivity, speed limit (km/h, 0 = none).
 const CARGO := {
 	"normal": {"sensitivity": 1.0, "max_kmh": 0.0},
@@ -50,6 +55,8 @@ var laps := 1
 var lap_size := 0
 ## Delivery cargo kind (CARGO key).
 var cargo := "normal"
+## Rescue: where the broken car waits.
+var wreck_pos := Vector3.ZERO
 ## Start grid transforms (index = position in the team), resolved with the road.
 var grid: Array[Transform3D] = []
 ## Straight-line route length start -> cp1 -> ... -> finish (m), for HUD/tests.
@@ -80,6 +87,8 @@ static func from_dict(d: Dictionary, roads: RoadIndex) -> MissionDef:
 	m.params = d.get("params", {})
 	m.laps = maxi(1, int(d.get("laps", 1)))
 	m.cargo = String(d.get("cargo", "normal"))
+	if d.has("wreck"):
+		m.wreck_pos = _resolve(d["wreck"], roads)["pos"]
 	var rw: Dictionary = d.get("rewards", {})
 	m.base_credits = int(rw.get("base_credits", 0))
 	m.base_xp = int(rw.get("base_xp", 0))
@@ -152,6 +161,10 @@ func validate() -> PackedStringArray:
 		out.append("unknown cargo '%s'" % cargo)
 	if type == TYPE_CIRCUIT and laps < 1:
 		out.append("circuit needs laps >= 1")
+	if type == TYPE_CONVOY and (min_players != 2 or max_players != 2):
+		out.append("convoy is for exactly 2 players (GDD §8.2)")
+	if type == TYPE_RESCUE and wreck_pos == Vector3.ZERO:
+		out.append("rescue needs a wreck position")
 	return out
 
 

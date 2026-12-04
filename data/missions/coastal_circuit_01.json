@@ -1,7 +1,7 @@
 {
  "id": "coastal_circuit_01",
  "type": "circuit",
- "map": "coastal",
+ "map": "region",
  "zone": "coastal",
  "name_key": "MISSION_COASTAL_CIRCUIT_01",
  "min_players": 1,

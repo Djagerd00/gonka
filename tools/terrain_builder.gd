@@ -8,7 +8,9 @@ extends RefCounted
 ##   "amp": 7, "seed": 1337, "frequency": 0.006, "sea_level": -2, "coast_z": 30,
 ##   "coast_width": 70, "border_height": 35, "border_width": 90, "road_blend": 14, "surface": "grass",
 ##   "bumps": [[x, z, radius, height], ...]  (hills, or dips with negative height),
-##   "flats": [[x, z, radius], ...]  (level pads under places), "base_height": 1}
+##   "flats": [[x, z, radius], ...]  (level pads under places), "base_height": 1,
+##   M6 region: "coast_end_x" (no sea east of it), "east_rise": [x0, x1, metres],
+##   "snow_line" (metres; snow colour and "snow" surface above), "zones": [{"id", "x"}]}
 ## Big maps (M4): compute() caches the height field in user:// and the world builds the
 ## chunks around the car first, the rest a few per frame (streaming, GDD §5.1).
 
@@ -20,8 +22,18 @@ const GRASS := Color(0.55, 0.68, 0.36)
 const GRASS_DARK := Color(0.4, 0.57, 0.3)
 const ROCK := Color(0.56, 0.52, 0.47)
 const ROADSIDE := Color(0.74, 0.65, 0.47)
+## Zone B/C palettes (GDD §5.2): forest emerald/ochre, mountain steel/white.
+const FOREST_GRASS := Color(0.33, 0.55, 0.3)
+const FOREST_DARK := Color(0.22, 0.42, 0.24)
+const FOREST_SIDE := Color(0.6, 0.5, 0.3)
+const MOUNTAIN_GRASS := Color(0.42, 0.55, 0.4)
+const MOUNTAIN_ROCK := Color(0.5, 0.5, 0.55)
+const SNOW := Color(0.93, 0.95, 0.98)
 
 static var _shared_mat: StandardMaterial3D
+## Set by build_chunk for _tri (zones and snow line of the current map).
+static var _zone_x := [INF, INF]
+static var _snow_line := INF
 
 
 ## Height lookup for prop placement and spawn checks (bilinear on the grid).
@@ -115,12 +127,21 @@ static func build_chunk(params: Dictionary, hf: Heightfield, key: Vector2i, road
 	var iz0 := key.y * cells
 	var ix1 := mini(ix0 + cells, hf.nx - 1)
 	var iz1 := mini(iz0 + cells, hf.nz - 1)
+	_zone_x = [INF, INF]
+	for zd: Dictionary in params.get("zones", []):
+		_zone_x[0 if String(zd["id"]) == "forest" else 1] = float(zd["x"])
+	_snow_line = float(params.get("snow_line", INF))
 	var mesh := _chunk_mesh(hf, ix0, iz0, ix1, iz1, float(params.get("sea_level", -2.0)), road_hw, _shared_mat)
 	var body := StaticBody3D.new()
 	body.name = "Chunk_%d_%d" % [key.x, key.y]
 	body.collision_layer = PhysicsLayers.WORLD
 	body.collision_mask = 0
-	body.set_meta("surface", String(params.get("surface", "grass")))
+	var surface := String(params.get("surface", "grass"))
+	var cx := hf.origin.x + (float(ix0 + ix1) * 0.5) * hf.step
+	var cz := hf.origin.y + (float(iz0 + iz1) * 0.5) * hf.step
+	if hf.get_height(cx, cz) > _snow_line:
+		surface = "snow"
+	body.set_meta("surface", surface)
 	var mi := MeshInstance3D.new()
 	mi.name = "Mesh"
 	mi.mesh = mesh
@@ -226,11 +247,16 @@ static func _base_height(x: float, z: float, noise: FastNoiseLite, p: Dictionary
 	var h := noise.get_noise_2d(x, z) * amp + float(p.get("base_height", 1.0))
 	# Coast: the land slopes into the sea toward +Z (south).
 	var beach := smoothstep(coast_z, coast_z + coast_w, z)
+	if p.has("coast_end_x"):
+		beach *= 1.0 - smoothstep(float(p["coast_end_x"]), float(p["coast_end_x"]) + 260.0, x)
 	h = lerpf(h, sea_level - 6.0, beach)
 	# Hills along the north, west and east borders hide the edge of the world.
 	var edge := minf(z - origin.y, minf(x - origin.x, origin.x + size.x - x))
 	var frame := 1.0 - smoothstep(0.0, border_w, edge)
 	h += frame * border_h * (1.0 - beach)
+	if p.has("east_rise"):
+		var er: Array = p["east_rise"]
+		h += float(er[2]) * smoothstep(float(er[0]), float(er[1]), x)
 	var bumps: Array = p.get("bumps", [])
 	for b: Array in bumps:
 		var d := Vector2(x - float(b[0]), z - float(b[1])).length()
@@ -309,7 +335,25 @@ static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, sea_level:
 	var n := (c - a).cross(b - a).normalized()
 	var h := (a.y + b.y + c.y) / 3.0
 	var col := GRASS
-	if h < sea_level + 0.6:
+	var cx := (a.x + b.x + c.x) / 3.0
+	var zone := 2 if cx >= float(_zone_x[1]) else (1 if cx >= float(_zone_x[0]) else 0)
+	if zone > 0:
+		if h > _snow_line and n.y > 0.6:
+			col = SNOW
+		elif n.y < 0.72:
+			col = MOUNTAIN_ROCK if zone == 2 else ROCK
+		elif road_d < road_hw + 4.0:
+			col = FOREST_SIDE
+		else:
+			var base := FOREST_GRASS if zone == 1 else MOUNTAIN_GRASS
+			var dark := FOREST_DARK if zone == 1 else MOUNTAIN_GRASS.lerp(MOUNTAIN_ROCK, 0.45)
+			var k0 := 15.0 if zone == 1 else 70.0
+			col = base.lerp(dark, clampf((h - k0) / 60.0, 0.0, 1.0))
+			var v2 := fposmod(a.x * 0.37 + a.z * 0.71, 1.0) * 0.06 - 0.03
+			col = Color(col.r + v2, col.g + v2, col.b + v2 * 0.5)
+		if h < sea_level + 0.6:
+			col = SAND_WET
+	elif h < sea_level + 0.6:
 		col = SAND_WET
 	elif h < sea_level + 2.6:
 		col = SAND

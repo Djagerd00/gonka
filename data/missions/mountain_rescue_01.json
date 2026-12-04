@@ -1,0 +1,35 @@
+{
+ "id": "mountain_rescue_01",
+ "type": "rescue",
+ "map": "region",
+ "zone": "mountain",
+ "name_key": "MISSION_MOUNTAIN_RESCUE_01",
+ "min_players": 2,
+ "max_players": 2,
+ "difficulty": 4,
+ "time_limit_s": 198,
+ "gold_time_s": 110,
+ "start": {
+  "road": "summit_road",
+  "d": 473,
+  "radius": 16
+ },
+ "checkpoints": [
+  {
+   "road": "summit_road",
+   "d": 633.0,
+   "radius": 12
+  }
+ ],
+ "rewards": {
+  "base_credits": 420,
+  "base_xp": 150,
+  "base_rep": 34,
+  "rep_type": "cooperation"
+ },
+ "wreck": {
+  "road": "summit_road",
+  "d": 200,
+  "lateral": 4
+ }
+}

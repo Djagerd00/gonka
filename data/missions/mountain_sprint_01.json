@@ -1,0 +1,85 @@
+{
+ "id": "mountain_sprint_01",
+ "type": "sprint",
+ "map": "region",
+ "zone": "mountain",
+ "name_key": "MISSION_MOUNTAIN_SPRINT_01",
+ "min_players": 1,
+ "max_players": 4,
+ "difficulty": 3,
+ "time_limit_s": 184,
+ "gold_time_s": 102,
+ "start": {
+  "road": "mountain_pass",
+  "d": 70,
+  "radius": 16
+ },
+ "checkpoints": [
+  {
+   "road": "mountain_pass",
+   "d": 223.5,
+   "radius": 12
+  },
+  {
+   "road": "mountain_pass",
+   "d": 377.0,
+   "radius": 12
+  },
+  {
+   "road": "mountain_pass",
+   "d": 530.5,
+   "radius": 12
+  },
+  {
+   "road": "mountain_pass",
+   "d": 684.0,
+   "radius": 12
+  },
+  {
+   "road": "mountain_pass",
+   "d": 837.5,
+   "radius": 12
+  },
+  {
+   "road": "mountain_pass",
+   "d": 991.0,
+   "radius": 12
+  },
+  {
+   "road": "summit_road",
+   "d": 143.3,
+   "radius": 12
+  },
+  {
+   "road": "summit_road",
+   "d": 286.7,
+   "radius": 12
+  },
+  {
+   "road": "summit_road",
+   "d": 430.0,
+   "radius": 12
+  },
+  {
+   "road": "summit_road",
+   "d": 573.3,
+   "radius": 12
+  },
+  {
+   "road": "summit_road",
+   "d": 716.7,
+   "radius": 12
+  },
+  {
+   "road": "summit_road",
+   "d": 860.0,
+   "radius": 12
+  }
+ ],
+ "rewards": {
+  "base_credits": 380,
+  "base_xp": 140,
+  "base_rep": 30,
+  "rep_type": "street"
+ }
+}

@@ -268,3 +268,34 @@ GARAGE_DONE_TUNE,Done — the car is better now
 GARAGE_DONE_PAINT,Painted!
 GARAGE_ERR_BAD_LEVEL,Buy the previous level first
 GARAGE_ERR_ALREADY_FITTED,These tyres are already fitted
+ZONE_FOREST,Wild Forest
+ZONE_MOUNTAIN,Mountain Pass
+ZONE_COASTAL,Coast
+ZONE_FROM_LEVEL,from level %d
+CAR_ZEPHYR_RS,Zephyr RS
+CAR_APEX_V10,Apex V10
+CAR_VOLTA_X,Volta X
+CAR_FJORD_WRX,Fjord WRX
+CAR_BISON_4X4,Bison 4x4
+CAR_RIDGE_RAIDER,Ridge Raider
+CAR_THUNDER_V8,Thunder V8
+CAR_BRAWLER_SS,Brawler SS
+MISSION_GOAL_CONVOY,Convoy: point %d of %d · gap %d m (stay within 60 m)
+MISSION_GOAL_RESCUE_FIND,Find the broken car and stop next to it to hook the rope
+MISSION_GOAL_RESCUE_TOW,"Tow it to the workshop: gently, max 70 km/h"
+MISSION_GOAL_RESCUE_ESCORT,Your partner is towing — escort them
+MISSION_WRECK,Broken down
+MISSION_EV_CONVOY_WARN,Gap %d m — catch up!
+MISSION_EV_TOW_ATTACHED,Rope hooked!
+MISSION_EV_TOW_ATTACHED_OTHER,%s hooked the rope
+MISSION_EV_TOW_BROKEN,The rope broke! (%d of 3)
+RESULTS_RECORD,New personal best!
+MISSION_FOREST_RALLY_01,Forest Rally
+MISSION_FOREST_OFFROAD_01,Forest Trails
+MISSION_FOREST_CONVOY_01,Timber Convoy
+MISSION_FOREST_RESCUE_01,Stuck by the Lake
+MISSION_FOREST_TA_01,Forest Lap Time Attack
+MISSION_MOUNTAIN_SPRINT_01,Climb to the Pass
+MISSION_MOUNTAIN_DELIVERY_01,Medicine for the Village
+MISSION_MOUNTAIN_TA_01,Ice Lake Time Attack
+MISSION_MOUNTAIN_RESCUE_01,Off the Road at the Summit

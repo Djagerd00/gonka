@@ -337,9 +337,11 @@ func _send_snapshots(now: int) -> void:
 
 
 func _send_world(now: int) -> void:
-	var hours := fmod(float(now) / 1000.0 / DAY_LENGTH_S * 24.0 + 10.0, 24.0)
+	var t := float(now) / 1000.0
+	var hours := WeatherCycle.hours(t)
 	for room: NetRoom in rooms.values():
-		_broadcast(room, NetProtocol.world(now, hours, 0), true)
+		# Each room has its own weather (seed from the room code), GDD §5.3.
+		_broadcast(room, NetProtocol.world(now, hours, WeatherCycle.at(t, room.code.hash())), true)
 
 
 func _broadcast(room: NetRoom, bytes: PackedByteArray, reliable: bool) -> void:
@@ -495,6 +497,7 @@ static func _lobby_result(d: Dictionary, job: Dictionary) -> Dictionary:
 		"level": int(profile.get("level", 0)), "xp_now": int(profile.get("xp", 0)),
 		"xp_next": int(profile.get("xp_next", 0)), "credits_total": int(profile.get("credits", 0)),
 		"level_up": bool(d.get("level_up", false)), "duplicate": bool(d.get("duplicate", false)),
+		"record": bool(d.get("record", false)), "best_ms": int(d.get("best_ms", 0)),
 	}
 
 

@@ -24,12 +24,12 @@ def route(pieces, paired_every=0, radius=12):
 
 
 def mission(mid, mtype, name, start, pieces, players, difficulty, credits, xp, rep, rep_type,
-            paired_every=0, speed=22.0, extra=None, laps=1):
+            paired_every=0, speed=22.0, extra=None, laps=1, gold=None):
     cps, length = route(pieces, paired_every)
     paired = sum(1 for c in cps if c.get("paired"))
-    gold = round(length * laps / speed + paired * 5 + 3)
+    gold = gold or round(length * laps / speed + paired * 5 + 3)
     m = {
-        "id": mid, "type": mtype, "map": "coastal", "zone": "coastal", "name_key": name,
+        "id": mid, "type": mtype, "map": "region", "zone": "coastal", "name_key": name,
         "min_players": players[0], "max_players": players[1], "difficulty": difficulty,
         "time_limit_s": round(gold * 1.8), "gold_time_s": gold,
         "start": dict(start, radius=16),

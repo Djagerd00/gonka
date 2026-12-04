@@ -1,0 +1,58 @@
+[gd_resource type="Resource" script_class="VehicleDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_def.gd" id="1_vdef"]
+
+[resource]
+script = ExtResource("1_vdef")
+id = "ridge_raider"
+display_name_key = "CAR_RIDGE_RAIDER"
+category = "offroad"
+price = 32000
+unlock_level = 8
+mass_kg = 1900.0
+top_speed_kph = 185.0
+accel_0_100_s = 6.5
+engine_power = 460.0
+brake_force = 1.05
+drive = "AWD"
+gear_ratios = PackedFloat32Array(3.6, 2.2, 1.5, 1.12, 0.9, 0.76)
+idle_rpm = 900.0
+redline_rpm = 5600.0
+nitro_efficiency = 1.0
+steering_max_deg = 35.0
+steering_speed = 0.95
+grip_front = 1.02
+grip_rear = 1.0
+stability = 0.82
+drift_assist = 0.7
+offroad_ability = 0.9
+suspension_stiffness = 1.5
+suspension_damping = 0.4
+ride_height = 0.45
+wheel_radius = 0.4
+wheel_width = 0.29
+wheelbase = 3.1
+track_width = 1.68
+mount_height = 0.0
+body_size = Vector3(1.92, 1.45, 5.2)
+body_center = Vector3(0, 0.38, 0)
+center_of_mass = Vector3(0, -0.15, -0.2)
+mesh_style = "pickup"
+body_shape = {
+"roof": 1.1,
+"hood": 0.5,
+"belt": 0.42,
+"roof_back": 1.95,
+"glass_back": 1.85,
+"windshield_z": -0.75,
+"roof_front_z": -0.55,
+"bed": true
+}
+color_slots = PackedColorArray(0.78, 0.22, 0.16, 1, 0.15, 0.15, 0.16, 1)
+engine_sound_profile = {
+"cylinders": 8,
+"harmonics": [1.0, 0.6, 0.45, 0.3, 0.2],
+"lope": 0.12,
+"noise": 0.1,
+"volume": 1.1
+}

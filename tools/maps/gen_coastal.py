@@ -70,7 +70,7 @@ PLACES = [
     {"id": "garage", "type": "garage", "pos": [-60, -38], "radius": 9, "yaw": 0},
     {"id": "workshop", "type": "workshop", "pos": [60, -38], "radius": 9, "yaw": 0},
     {"id": "gas", "type": "gas", "pos": [-200, 12], "radius": 8, "yaw": 0},
-    {"id": "parking", "type": "parking", "pos": [20, 96], "radius": 10, "yaw": 0},
+    {"id": "parking", "type": "parking", "pos": [32, 106], "radius": 10, "yaw": 0},
 ]
 SECRETS = [
     {"id": "sec_beach", "pos": [-380, 118], "reward": 250},

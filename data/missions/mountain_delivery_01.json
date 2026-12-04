@@ -1,0 +1,61 @@
+{
+ "id": "mountain_delivery_01",
+ "type": "delivery",
+ "map": "region",
+ "zone": "mountain",
+ "name_key": "MISSION_MOUNTAIN_DELIVERY_01",
+ "min_players": 1,
+ "max_players": 4,
+ "difficulty": 3,
+ "time_limit_s": 142,
+ "gold_time_s": 79,
+ "start": {
+  "road": "mountain_pass",
+  "d": 560,
+  "radius": 16
+ },
+ "checkpoints": [
+  {
+   "road": "mountain_pass",
+   "d": 703.7,
+   "radius": 12
+  },
+  {
+   "road": "mountain_pass",
+   "d": 847.3,
+   "radius": 12
+  },
+  {
+   "road": "mountain_pass",
+   "d": 991.0,
+   "radius": 12
+  },
+  {
+   "road": "summit_road",
+   "d": 158.2,
+   "radius": 12
+  },
+  {
+   "road": "summit_road",
+   "d": 316.5,
+   "radius": 12
+  },
+  {
+   "road": "summit_road",
+   "d": 474.8,
+   "radius": 12
+  },
+  {
+   "road": "summit_road",
+   "d": 633.0,
+   "radius": 12
+  }
+ ],
+ "rewards": {
+  "base_credits": 360,
+  "base_xp": 130,
+  "base_rep": 28,
+  "rep_type": "delivery"
+ },
+ "cargo": "urgent"
+}

@@ -3,14 +3,14 @@ extends Node
 ## the long-lived online objects (NetClient, ProfileClient, optional LAN NetServer),
 ## which must survive scene changes.
 
-const VERSION := "0.5.0-m5"
+const VERSION := "0.6.0-m6"
 const SCENE_MENU := "res://scenes/ui/main_menu.tscn"
 const SCENE_TEST_TRACK := "res://scenes/world/test_track.tscn"
 ## The drive world (M4): one scene, the map comes from world_map.
 const SCENE_WORLD := "res://scenes/world/world.tscn"
 const SCENE_ONLINE := "res://scenes/lobby/online_menu.tscn"
 const SCENE_ROOM := "res://scenes/lobby/room.tscn"
-const DEFAULT_MAP := "coastal"
+const DEFAULT_MAP := "region"
 
 ## Bus layout from GDD §11. Engine and Ambient are mixed under SFX.
 const AUDIO_BUSES := [

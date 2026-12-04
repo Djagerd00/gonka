@@ -1,0 +1,58 @@
+[gd_resource type="Resource" script_class="VehicleDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_def.gd" id="1_vdef"]
+
+[resource]
+script = ExtResource("1_vdef")
+id = "fjord_wrx"
+display_name_key = "CAR_FJORD_WRX"
+category = "rally"
+price = 38000
+unlock_level = 9
+mass_kg = 1280.0
+top_speed_kph = 215.0
+accel_0_100_s = 4.6
+engine_power = 520.0
+brake_force = 1.25
+drive = "AWD"
+gear_ratios = PackedFloat32Array(3.4, 2.25, 1.65, 1.28, 1.04, 0.86)
+idle_rpm = 900.0
+redline_rpm = 7400.0
+nitro_efficiency = 1.0
+steering_max_deg = 36.0
+steering_speed = 1.15
+grip_front = 1.08
+grip_rear = 1.1
+stability = 0.9
+drift_assist = 0.6
+offroad_ability = 0.8
+suspension_stiffness = 1.8
+suspension_damping = 0.42
+ride_height = 0.38
+wheel_radius = 0.33
+wheel_width = 0.23
+wheelbase = 2.62
+track_width = 1.55
+mount_height = 0.0
+body_size = Vector3(1.78, 1.25, 4.45)
+body_center = Vector3(0, 0.3, 0)
+center_of_mass = Vector3(0, -0.2, 0)
+mesh_style = "sedan"
+body_shape = {
+"roof": 0.9,
+"roof_back": 0.95,
+"glass_back": 0.8,
+"windshield_z": -0.5,
+"roof_front_z": -0.02,
+"wing": 0.32,
+"hood_scoop": true,
+"flaps": true
+}
+color_slots = PackedColorArray(0.12, 0.3, 0.75, 1, 0.95, 0.8, 0.2, 1)
+engine_sound_profile = {
+"cylinders": 4,
+"harmonics": [1.0, 0.75, 0.5, 0.3, 0.2],
+"lope": 0.1,
+"noise": 0.1,
+"volume": 1.05
+}

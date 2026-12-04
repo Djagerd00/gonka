@@ -1,0 +1,65 @@
+{
+ "id": "mountain_time_attack_01",
+ "type": "time_attack",
+ "map": "region",
+ "zone": "mountain",
+ "name_key": "MISSION_MOUNTAIN_TA_01",
+ "min_players": 1,
+ "max_players": 4,
+ "difficulty": 3,
+ "time_limit_s": 121,
+ "gold_time_s": 67,
+ "start": {
+  "road": "ice_lake",
+  "d": 40,
+  "radius": 16
+ },
+ "checkpoints": [
+  {
+   "road": "ice_lake",
+   "d": 143.8,
+   "radius": 12
+  },
+  {
+   "road": "ice_lake",
+   "d": 247.5,
+   "radius": 12
+  },
+  {
+   "road": "ice_lake",
+   "d": 351.2,
+   "radius": 12
+  },
+  {
+   "road": "ice_lake",
+   "d": 455.0,
+   "radius": 12
+  },
+  {
+   "road": "ice_lake",
+   "d": 558.8,
+   "radius": 12
+  },
+  {
+   "road": "ice_lake",
+   "d": 662.5,
+   "radius": 12
+  },
+  {
+   "road": "ice_lake",
+   "d": 766.2,
+   "radius": 12
+  },
+  {
+   "road": "ice_lake",
+   "d": 870.0,
+   "radius": 12
+  }
+ ],
+ "rewards": {
+  "base_credits": 300,
+  "base_xp": 110,
+  "base_rep": 24,
+  "rep_type": "street"
+ }
+}

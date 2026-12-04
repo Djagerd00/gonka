@@ -21,6 +21,11 @@ const SHOULDER_COLOR := Color(0.36, 0.36, 0.37)
 const SKIRT_COLOR := Color(0.66, 0.58, 0.43)
 const LINE_WHITE := Color(0.95, 0.95, 0.92)
 const LINE_YELLOW := Color(0.98, 0.78, 0.22)
+## Road colour by surface (M6: gravel and dirt in the forest, snow and ice in the mountains).
+const SURFACE_COLORS := {
+	"asphalt": Color(0.25, 0.26, 0.28), "gravel": Color(0.56, 0.52, 0.46), "dirt": Color(0.5, 0.38, 0.26),
+	"snow": Color(0.9, 0.92, 0.95), "ice": Color(0.72, 0.86, 0.95),
+}
 
 
 class RoadSample:
@@ -158,7 +163,8 @@ static func build(spec: Dictionary) -> Road:
 	var lines := ArrayMesh.new()
 	var ls := SurfaceTool.new()
 	ls.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_build_lines(ls, road)
+	if road.surface == "asphalt":
+		_build_lines(ls, road)
 	MeshKit.commit(ls, lines, MeshKit.material(Color.WHITE, true, 0.6))
 
 	var mi := MeshInstance3D.new()
@@ -196,13 +202,13 @@ static func _build_surface(st: SurfaceTool, road: Road) -> void:
 		var a_r := a.pos + a.right * hw
 		var b_l := b.pos - b.right * hw
 		var b_r := b.pos + b.right * hw
-		MeshKit.quad(st, a_l, a_r, b_r, b_l, ASPHALT, Vector3.UP)
+		MeshKit.quad(st, a_l, a_r, b_r, b_l, SURFACE_COLORS.get(road.surface, ASPHALT), Vector3.UP)
 		for side: float in [-1.0, 1.0]:
 			var a_in := a.pos + a.right * hw * side
 			var b_in := b.pos + b.right * hw * side
 			var a_sh := a.pos + a.right * (hw + SHOULDER) * side + Vector3(0.0, -0.04, 0.0)
 			var b_sh := b.pos + b.right * (hw + SHOULDER) * side + Vector3(0.0, -0.04, 0.0)
-			MeshKit.quad(st, a_in, a_sh, b_sh, b_in, SHOULDER_COLOR, Vector3.UP)
+			MeshKit.quad(st, a_in, a_sh, b_sh, b_in, SHOULDER_COLOR if road.surface == "asphalt" else SURFACE_COLORS.get(road.surface, SHOULDER_COLOR).darkened(0.1), Vector3.UP)
 			var a_sk := a.pos + a.right * (hw + SHOULDER + SKIRT_OUT) * side + Vector3(0.0, -SKIRT_DOWN, 0.0)
 			var b_sk := b.pos + b.right * (hw + SHOULDER + SKIRT_OUT) * side + Vector3(0.0, -SKIRT_DOWN, 0.0)
 			var out := a.right * side + Vector3.UP * 0.6

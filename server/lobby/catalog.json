@@ -17,6 +17,38 @@
   "vela_sedan": {
    "price": 3500,
    "unlock_level": 1
+  },
+  "apex_v10": {
+   "price": 90000,
+   "unlock_level": 12
+  },
+  "bison_4x4": {
+   "price": 22000,
+   "unlock_level": 5
+  },
+  "brawler_ss": {
+   "price": 55000,
+   "unlock_level": 13
+  },
+  "fjord_wrx": {
+   "price": 38000,
+   "unlock_level": 9
+  },
+  "ridge_raider": {
+   "price": 32000,
+   "unlock_level": 8
+  },
+  "thunder_v8": {
+   "price": 45000,
+   "unlock_level": 10
+  },
+  "volta_x": {
+   "price": 120000,
+   "unlock_level": 15
+  },
+  "zephyr_rs": {
+   "price": 24000,
+   "unlock_level": 6
   }
  },
  "tuning": {

@@ -17,7 +17,7 @@ enum MissionCmd { QUIT = 1, RETRY = 2, DISMISS = 3 }
 enum Flag { THROTTLE = 1, BRAKE = 2, NITRO = 4, DRIFT = 8, GROUNDED = 16, DAMAGE = 32, TELEPORT = 64, REVERSE = 128 }
 enum RoomState { LOBBY = 0, DRIVING = 1 }
 
-const VERSION := 3 # 2 = M3 missions, 3 = M4 delivery/circuit/secrets/garage
+const VERSION := 4 # 4 = M6 modes (convoy, rescue);  2 = M3 missions, 3 = M4 delivery/circuit/secrets/garage
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 4
 const STATE_HZ := 20 # client -> server (GDD §13.2)
@@ -142,7 +142,21 @@ static func mission_state(st: Dictionary) -> PackedByteArray:
 	for p: Dictionary in players:
 		w.u8(int(p["slot"])).u8(int(p.get("next", 0))).u8(int(p.get("bits", 0))).u32(int(p.get("finish_ms", 0)))
 		w.u8(clampi(int(p.get("cargo", 255)), 0, 255))
+	var obj: Vector3 = st.get("obj", Vector3.INF)
+	if obj == Vector3.INF:
+		w.u8(0)
+	else:
+		w.u8(1).u32(_dm(obj.x)).u32(_dm(obj.y)).u32(_dm(obj.z)).u8(int(st.get("obj_slot", 255)))
 	return w.bytes()
+
+
+## Metres -> unsigned decimetres around 2^31 (positions of mission objects).
+static func _dm(v: float) -> int:
+	return clampi(roundi(v * 10.0) + 0x7FFFFFFF, 0, 0xFFFFFFFF)
+
+
+static func _undm(v: int) -> float:
+	return float(v - 0x7FFFFFFF) / 10.0
 
 
 ## A secret was found: credits granted (0 if it was found before), flags 1 = duplicate, 2 = saved.
@@ -169,7 +183,8 @@ static func results(r: Dictionary) -> PackedByteArray:
 		w.u8(clampi(roundi(float(row.get("quality", 0.0)) * 100.0), 0, 255))
 		w.u32(int(row.get("credits", 0))).u32(int(row.get("xp", 0))).u16(clampi(int(row.get("rep", 0)), 0, 65535))
 		w.u8(clampi(roundi(float(row.get("farm", 1.0)) * 100.0), 0, 255))
-		var flags := (1 if bool(row.get("saved", false)) else 0) | (2 if bool(row.get("level_up", false)) else 0)
+		var flags := (1 if bool(row.get("saved", false)) else 0) | (2 if bool(row.get("level_up", false)) else 0) \
+			| (4 if bool(row.get("record", false)) else 0)
 		w.u8(flags).u8(int(row.get("level", 0))).u32(int(row.get("credits_total", 0)))
 		w.u32(int(row.get("xp_now", 0))).u32(int(row.get("xp_next", 0))).u8(int(row.get("place", 0)))
 	return w.bytes()
@@ -294,6 +309,11 @@ static func _read_mission(r: NetReader, m: Dictionary) -> void:
 	for _i in n:
 		players.append({"slot": r.u8(), "next": r.u8(), "bits": r.u8(), "finish_ms": r.u32(), "cargo": r.u8()})
 	m["players"] = players
+	m["obj"] = Vector3.INF
+	m["obj_slot"] = 255
+	if r.u8() == 1:
+		m["obj"] = Vector3(_undm(r.u32()), _undm(r.u32()), _undm(r.u32()))
+		m["obj_slot"] = r.u8()
 
 
 static func _read_results(r: NetReader, m: Dictionary) -> void:
@@ -322,6 +342,7 @@ static func _read_results(r: NetReader, m: Dictionary) -> void:
 		var flags := r.u8()
 		row["saved"] = (flags & 1) != 0
 		row["level_up"] = (flags & 2) != 0
+		row["record"] = (flags & 4) != 0
 		row["level"] = r.u8()
 		row["credits_total"] = r.u32()
 		row["xp_now"] = r.u32()

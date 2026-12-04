@@ -1,0 +1,60 @@
+[gd_resource type="Resource" script_class="VehicleDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_def.gd" id="1_vdef"]
+
+[resource]
+script = ExtResource("1_vdef")
+id = "bison_4x4"
+display_name_key = "CAR_BISON_4X4"
+category = "offroad"
+price = 22000
+unlock_level = 5
+mass_kg = 2100.0
+top_speed_kph = 175.0
+accel_0_100_s = 7.0
+engine_power = 420.0
+brake_force = 1.0
+drive = "AWD"
+gear_ratios = PackedFloat32Array(3.8, 2.3, 1.5, 1.1, 0.88)
+idle_rpm = 900.0
+redline_rpm = 5200.0
+nitro_efficiency = 1.0
+steering_max_deg = 36.0
+steering_speed = 0.9
+grip_front = 1.0
+grip_rear = 1.0
+stability = 0.8
+drift_assist = 0.75
+offroad_ability = 0.95
+suspension_stiffness = 1.4
+suspension_damping = 0.38
+ride_height = 0.48
+wheel_radius = 0.42
+wheel_width = 0.3
+wheelbase = 2.75
+track_width = 1.7
+mount_height = 0.0
+body_size = Vector3(1.95, 1.5, 4.4)
+body_center = Vector3(0, 0.4, 0)
+center_of_mass = Vector3(0, -0.15, 0)
+mesh_style = "jeep"
+body_shape = {
+"roof": 1.18,
+"hood": 0.52,
+"belt": 0.44,
+"roof_back": 0.14,
+"glass_back": 0.1,
+"windshield_z": -0.45,
+"roof_front_z": -0.32,
+"hood_front": 0.12,
+"rack": true,
+"bullbar": true
+}
+color_slots = PackedColorArray(0.4, 0.45, 0.28, 1, 0.12, 0.12, 0.12, 1)
+engine_sound_profile = {
+"cylinders": 6,
+"harmonics": [1.0, 0.5, 0.35, 0.2, 0.15],
+"lope": 0.08,
+"noise": 0.12,
+"volume": 1.1
+}

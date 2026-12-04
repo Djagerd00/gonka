@@ -125,6 +125,10 @@ static func _shape_for(def: VehicleDef) -> Dictionary:
 		"ducktail": 0.0,
 		"scoop": false,
 		"flaps": false,
+		"bed": false, # pickup bed behind the cab (M6)
+		"rack": false, # roof rack
+		"bullbar": false,
+		"hood_scoop": false,
 	}
 	for k in def.body_shape:
 		s[k] = def.body_shape[k]
@@ -177,6 +181,21 @@ static func _build_hatch(s: Dictionary, paint: SurfaceTool, glass: SurfaceTool, 
 			MeshKit.box(trim, Vector3(side * (hw - 0.35), hood + wing * 0.5, hl - 0.18), Vector3(0.05, wing, 0.16), Color.WHITE)
 	if bool(s["scoop"]):
 		MeshKit.box(trim, Vector3(0.0, roof + 0.12, roof_fz + 0.25), Vector3(0.36, 0.1, 0.4), Color.WHITE)
+	if bool(s["bed"]):
+		var bed_len := roof_back - 0.25
+		for side: float in [-1.0, 1.0]:
+			MeshKit.box(paint, Vector3(side * (hw - 0.06), hood + 0.18, hl - 0.12 - bed_len * 0.5), Vector3(0.1, 0.36, bed_len), col)
+		MeshKit.box(paint, Vector3(0.0, hood + 0.18, hl - 0.07), Vector3(width - 0.12, 0.36, 0.1), col)
+		MeshKit.box(trim, Vector3(0.0, hood + 0.01, hl - 0.12 - bed_len * 0.5), Vector3(width - 0.3, 0.02, bed_len), Color.WHITE)
+	if bool(s["rack"]):
+		for z: float in [roof_fz + 0.15, hl - roof_back - 0.25]:
+			MeshKit.box(trim, Vector3(0.0, roof + 0.16, z), Vector3(width - 0.5, 0.05, 0.06), Color.WHITE)
+		for side: float in [-1.0, 1.0]:
+			MeshKit.box(trim, Vector3(side * (hw - 0.3), roof + 0.16, (roof_fz + hl - roof_back) * 0.5), Vector3(0.05, 0.05, hl - roof_back - roof_fz), Color.WHITE)
+	if bool(s["bullbar"]):
+		MeshKit.box(trim, Vector3(0.0, bottom + 0.45, -hl - 0.12), Vector3(width - 0.4, 0.5, 0.08), Color.WHITE)
+	if bool(s["hood_scoop"]):
+		MeshKit.box(trim, Vector3(0.0, hood + 0.08, -hl * 0.45), Vector3(0.5, 0.14, 0.7), Color.WHITE)
 	if bool(s["flaps"]):
 		for side: float in [-1.0, 1.0]:
 			MeshKit.box(trim, Vector3(side * (hw - 0.2), bottom + 0.05, hl * 0.55), Vector3(0.3, 0.22, 0.02), Color.WHITE)

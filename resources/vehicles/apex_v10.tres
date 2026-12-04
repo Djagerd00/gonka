@@ -1,0 +1,59 @@
+[gd_resource type="Resource" script_class="VehicleDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_def.gd" id="1_vdef"]
+
+[resource]
+script = ExtResource("1_vdef")
+id = "apex_v10"
+display_name_key = "CAR_APEX_V10"
+category = "super"
+price = 90000
+unlock_level = 12
+mass_kg = 1500.0
+top_speed_kph = 300.0
+accel_0_100_s = 3.2
+engine_power = 850.0
+brake_force = 1.5
+drive = "RWD"
+gear_ratios = PackedFloat32Array(3.0, 2.2, 1.7, 1.35, 1.1, 0.92, 0.78)
+idle_rpm = 900.0
+redline_rpm = 8800.0
+nitro_efficiency = 1.0
+steering_max_deg = 30.0
+steering_speed = 1.35
+grip_front = 1.18
+grip_rear = 1.12
+stability = 0.65
+drift_assist = 0.35
+offroad_ability = 0.1
+suspension_stiffness = 2.6
+suspension_damping = 0.5
+ride_height = 0.2
+wheel_radius = 0.34
+wheel_width = 0.28
+wheelbase = 2.7
+track_width = 1.66
+mount_height = 0.0
+body_size = Vector3(1.98, 0.95, 4.55)
+body_center = Vector3(0, 0.16, 0)
+center_of_mass = Vector3(0, -0.28, 0.1)
+mesh_style = "wedge"
+body_shape = {
+"roof": 0.56,
+"hood": 0.22,
+"belt": 0.18,
+"roof_back": 1.45,
+"glass_back": 1.25,
+"windshield_z": -0.55,
+"roof_front_z": -0.15,
+"hood_front": 0.12,
+"wing": 0.28
+}
+color_slots = PackedColorArray(0.2, 0.8, 0.35, 1, 0.08, 0.08, 0.09, 1)
+engine_sound_profile = {
+"cylinders": 10,
+"harmonics": [1.0, 0.8, 0.6, 0.45, 0.3],
+"lope": 0.02,
+"noise": 0.05,
+"volume": 1.1
+}

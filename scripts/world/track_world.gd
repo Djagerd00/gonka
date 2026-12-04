@@ -6,6 +6,8 @@ extends Node3D
 
 ## Chunks closer than this to the spawn are built before the world shows (metres).
 const STREAM_NOW := 300.0
+## Chunks farther than this from the car are freed again (big region, M6).
+const UNLOAD_AT := 900.0
 
 @export_file("*.json") var map_path := "res://data/maps/test_track.json"
 
@@ -26,6 +28,8 @@ var mission_view: MissionView
 var mission_hud: MissionHud
 var results: ResultsScreen
 var secrets_view: SecretsView
+## Day/night, weather, zone palettes (M6).
+var weather: WeatherController
 
 ## M4: places (garage, workshop, gas, parking) and secrets of the map.
 var places: Array = []
@@ -35,6 +39,8 @@ var _garage: GarageScreen
 var _chunks: Array[MeshInstance3D] = []
 ## Terrain chunks still to build (streaming, nearest to the car first).
 var _chunk_queue: Array[Vector2i] = []
+var _chunk_nodes := {} # Vector2i -> StaticBody3D (built chunks)
+var _unload_i := 0
 var _terrain_root: Node3D
 var _props: Array[MultiMeshInstance3D] = []
 var _loading: CanvasLayer
@@ -68,6 +74,12 @@ func _ready() -> void:
 	_build_props()
 	_spawn_player()
 	_build_ui()
+	_build_gates()
+	weather = WeatherController.new()
+	weather.name = "Weather"
+	add_child(weather)
+	if car != null:
+		weather.setup(env, sun, car, map.get("terrain", {}), Game.net if online else null)
 	if online and car != null:
 		sync = NetCarSync.new()
 		sync.name = "NetCarSync"
@@ -139,6 +151,7 @@ func _build_terrain() -> void:
 func _add_chunk(k: Vector2i) -> void:
 	var body := TerrainBuilder.build_chunk(map.get("terrain", {}), heightfield, k, roads)
 	_terrain_root.add_child(body)
+	_chunk_nodes[k] = body
 	var mi: MeshInstance3D = body.get_node("Mesh")
 	_chunks.append(mi)
 	if _quality != "":
@@ -148,10 +161,13 @@ func _add_chunk(k: Vector2i) -> void:
 
 ## Streams the remaining chunks, nearest to the car first, a couple per frame.
 func _stream_chunks() -> void:
-	if _chunk_queue.is_empty() or car == null:
+	if car == null:
 		return
 	var params: Dictionary = map.get("terrain", {})
 	var p := car.global_position
+	_unload_far_chunk(params, p)
+	if _chunk_queue.is_empty():
+		return
 	var best := 0
 	var best_d := INF
 	for i in _chunk_queue.size():
@@ -159,6 +175,8 @@ func _stream_chunks() -> void:
 		if d < best_d:
 			best_d = d
 			best = i
+	if best_d > (UNLOAD_AT - 150.0) * (UNLOAD_AT - 150.0):
+		return # everything near is built; far chunks wait until the car comes
 	_add_chunk(_chunk_queue[best])
 	_chunk_queue.remove_at(best)
 
@@ -246,7 +264,46 @@ func _swap_car(car_id: String) -> void:
 		mission_hud.car = car
 	if secrets_view != null:
 		secrets_view.set_car(car)
+	if weather != null:
+		weather.set_car(car)
 	Events.player_car_spawned.emit(car)
+
+
+## Zone gates (GDD §10.1: Forest from level 3, Mountain from level 8). A boom across the
+## road while the profile level is too low; without a lobby profile everything is open.
+func _build_gates() -> void:
+	var level := 99
+	if Game.profile != null and not Game.profile.profile.is_empty():
+		level = int(Game.profile.profile.get("level", 1))
+	for g: Dictionary in map.get("gates", []):
+		var road: RoadBuilder.Road = null
+		for r: RoadBuilder.Road in roads:
+			if r.id == String(g["road"]):
+				road = r
+		if road == null:
+			continue
+		var xf := road.transform_at(road.index_at_distance(float(g["d"])), 0.0)
+		var need := int(g["level"])
+		var gate := GateBuilder.build(road.half_width, need, tr("ZONE_" + String(g["zone"]).to_upper()), level < need)
+		gate.global_transform = xf
+		gate.name = "Gate_" + String(g["id"])
+		add_child(gate)
+
+
+## Frees one far chunk per frame (memory on big maps); it goes back to the queue.
+func _unload_far_chunk(params: Dictionary, p: Vector3) -> void:
+	var keys := _chunk_nodes.keys()
+	if keys.size() < 40:
+		return
+	_unload_i = (_unload_i + 1) % keys.size()
+	var k: Vector2i = keys[_unload_i]
+	if TerrainBuilder.chunk_center(params, heightfield, k).distance_to(Vector3(p.x, 0.0, p.z)) < UNLOAD_AT:
+		return
+	var body: StaticBody3D = _chunk_nodes[k]
+	_chunks.erase(body.get_node("Mesh"))
+	body.queue_free()
+	_chunk_nodes.erase(k)
+	_chunk_queue.append(k)
 
 
 ## Garage, workshop, gas station, parking (GDD §5.2 "гараж/мастерская как места") and
@@ -280,6 +337,9 @@ func _build_buildings() -> void:
 		i += 1
 
 
+## Palms on the coast, pines in the forest and the mountains (below the snow line),
+## bushes and rocks. Instances are grouped in 256 m tiles so far tiles are culled
+## by distance (one MultiMesh per kind and tile).
 func _build_props() -> void:
 	var cfg: Dictionary = map.get("props", {})
 	var rng := RandomNumberGenerator.new()
@@ -287,6 +347,10 @@ func _build_props() -> void:
 	var min_road := float(cfg.get("min_road_distance", 9.0))
 	var tp: Dictionary = map.get("terrain", {})
 	var sea_level := float(tp.get("sea_level", -2.0))
+	var snow_line := float(tp.get("snow_line", INF))
+	var forest_x := INF
+	for zd: Dictionary in tp.get("zones", []):
+		forest_x = minf(forest_x, float(zd["x"]))
 	var origin: Array = tp.get("origin", [-256, -256])
 	var size: Array = tp.get("size", [512, 512])
 	var x0 := float(origin[0]) + 8.0
@@ -294,15 +358,16 @@ func _build_props() -> void:
 	var x1 := float(origin[0]) + float(size[0]) - 8.0
 	var z1 := float(origin[1]) + float(size[1]) - 8.0
 
-	var palms: Array[Transform3D] = []
-	var bushes: Array[Transform3D] = []
-	var rocks: Array[Transform3D] = []
-	var bush_tints := PackedColorArray()
-	var want_palms := int(cfg.get("palms", 100))
-	var want_bushes := int(cfg.get("bushes", 200))
-	var want_rocks := int(cfg.get("rocks", 50))
+	var want := {"palm": int(cfg.get("palms", 100)), "bush": int(cfg.get("bushes", 200)),
+		"rock": int(cfg.get("rocks", 50)), "pine": int(cfg.get("pines", 0))}
+	var got := {"palm": 0, "bush": 0, "rock": 0, "pine": 0}
+	var tiles := {} # "kind|tx|tz" -> [Array[Transform3D], PackedColorArray]
+	var total_want := 0
+	for k: String in want:
+		total_want += int(want[k])
 	var tries := 0
-	while (palms.size() < want_palms or bushes.size() < want_bushes or rocks.size() < want_rocks) and tries < 20000:
+	var placed := 0
+	while placed < total_want and tries < total_want * 6:
 		tries += 1
 		var x := rng.randf_range(x0, x1)
 		var z := rng.randf_range(z0, z1)
@@ -311,23 +376,42 @@ func _build_props() -> void:
 		var h := heightfield.get_height(x, z)
 		if h < sea_level + 0.4:
 			continue
+		var kind := ""
+		var wild := x >= forest_x
+		if h > snow_line:
+			kind = "rock"
+		elif wild and rng.randf() < 0.85:
+			kind = "pine"
+		elif not wild and h < sea_level + 7.0 and rng.randf() < 0.7:
+			kind = "palm"
+		elif h > 12.0 and rng.randf() < 0.4:
+			kind = "rock"
+		else:
+			kind = "bush"
+		if int(got[kind]) >= int(want[kind]):
+			continue
+		got[kind] = int(got[kind]) + 1
+		placed += 1
 		var yaw := rng.randf_range(0.0, TAU)
-		var s := rng.randf_range(0.8, 1.3)
-		var xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(s, s, s)), Vector3(x, h - 0.1, z))
-		var near_coast := h < sea_level + 7.0
-		if near_coast and palms.size() < want_palms and rng.randf() < 0.7:
-			palms.append(xf)
-		elif h > 12.0 and rocks.size() < want_rocks:
-			rocks.append(xf)
-		elif bushes.size() < want_bushes:
-			bushes.append(xf)
-			bush_tints.append(Color(1, 1, 1).darkened(rng.randf_range(0.0, 0.2)))
-		elif rocks.size() < want_rocks:
-			rocks.append(xf)
-	for mmi in [PropMeshGen.multimesh(PropMeshGen.palm(), palms),
-			PropMeshGen.multimesh(PropMeshGen.bush(), bushes, bush_tints),
-			PropMeshGen.multimesh(PropMeshGen.rock(), rocks)]:
-		var m: MultiMeshInstance3D = mmi
+		var sc := rng.randf_range(0.8, 1.3) * (rng.randf_range(1.5, 2.6) if kind == "pine" else 1.0)
+		var xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(sc, sc, sc)), Vector3(x, h - 0.1, z))
+		var key := "%s|%d|%d" % [kind, floori(x / 256.0), floori(z / 256.0)]
+		if not tiles.has(key):
+			var arr: Array[Transform3D] = []
+			tiles[key] = [arr, PackedColorArray()]
+		(tiles[key][0] as Array[Transform3D]).append(xf)
+		var tints: PackedColorArray = tiles[key][1]
+		tints.append(Color(1, 1, 1).darkened(rng.randf_range(0.0, 0.2)))
+		tiles[key][1] = tints
+	var meshes := {"palm": PropMeshGen.palm(), "bush": PropMeshGen.bush(), "rock": PropMeshGen.rock(), "pine": PropMeshGen.pine()}
+	for key: String in tiles:
+		var kind := key.get_slice("|", 0)
+		var xfs: Array[Transform3D] = tiles[key][0]
+		var m: MultiMeshInstance3D
+		if kind == "bush" or kind == "pine":
+			m = PropMeshGen.multimesh(meshes[kind], xfs, tiles[key][1])
+		else:
+			m = PropMeshGen.multimesh(meshes[kind], xfs)
 		add_child(m)
 		_props.append(m)
 
@@ -406,6 +490,10 @@ func _setup_missions() -> void:
 	mission_view.name = "Missions"
 	add_child(mission_view)
 	mission_view.setup(net, String(map.get("id", "test_track")))
+	mission_view.car_of_slot = func(slot: int) -> Node3D:
+		if slot == net.slot:
+			return car
+		return sync.remote_cars.get(slot)
 	mission_hud = MissionHud.new()
 	mission_hud.name = "MissionHud"
 	hud.add_mission_hud(mission_hud)
@@ -491,6 +579,12 @@ func _on_mission_event(kind: int, slot: int, cp: int, _ms: int) -> void:
 			text = tr("MISSION_EV_DROPPED") % nick if not mine else ""
 		Mission.Ev.CARGO_BROKEN:
 			text = tr("MISSION_EV_CARGO_BROKEN") if mine else tr("MISSION_EV_CARGO_BROKEN_OTHER") % nick
+		Mission.Ev.CONVOY_WARN:
+			text = tr("MISSION_EV_CONVOY_WARN") % cp
+		Mission.Ev.TOW_ATTACHED:
+			text = tr("MISSION_EV_TOW_ATTACHED") if mine else tr("MISSION_EV_TOW_ATTACHED_OTHER") % nick
+		Mission.Ev.TOW_BROKEN:
+			text = tr("MISSION_EV_TOW_BROKEN") % cp
 		Mission.Ev.LAP:
 			text = tr("MISSION_EV_LAP") % (cp + 1) if mine else ""
 	if text != "":

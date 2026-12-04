@@ -150,6 +150,14 @@ func create_run(d: MissionDef) -> Mission:
 			m = MissionDelivery.new(d, room, roads, _next_run_id)
 		MissionDef.TYPE_CIRCUIT:
 			m = MissionCircuit.new(d, room, roads, _next_run_id)
+		MissionDef.TYPE_TIME_ATTACK:
+			m = MissionTimeAttack.new(d, room, roads, _next_run_id)
+		MissionDef.TYPE_OFFROAD:
+			m = MissionOffroad.new(d, room, roads, _next_run_id)
+		MissionDef.TYPE_CONVOY:
+			m = MissionConvoy.new(d, room, roads, _next_run_id)
+		MissionDef.TYPE_RESCUE:
+			m = MissionRescue.new(d, room, roads, _next_run_id)
 		_:
 			m = MissionSprint.new(d, room, roads, _next_run_id)
 	_next_run_id += 1
@@ -161,7 +169,8 @@ func create_run(d: MissionDef) -> Mission:
 func state() -> Dictionary:
 	if run == null:
 		return {"phase": Mission.Phase.IDLE, "mission_id": "", "run_id": 0, "elapsed_ms": 0, "countdown_ms": 0,
-			"paused": false, "pause_left_ms": 0, "team_next": 0, "paired_hold_ms": 0, "outcome": 0, "players": []}
+			"paused": false, "pause_left_ms": 0, "team_next": 0, "paired_hold_ms": 0, "outcome": 0, "players": [],
+			"obj": Vector3.INF, "obj_slot": 255}
 	return run.state()
 
 

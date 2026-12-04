@@ -1,0 +1,35 @@
+{
+ "id": "forest_rescue_01",
+ "type": "rescue",
+ "map": "region",
+ "zone": "forest",
+ "name_key": "MISSION_FOREST_RESCUE_01",
+ "min_players": 2,
+ "max_players": 2,
+ "difficulty": 2,
+ "time_limit_s": 270,
+ "gold_time_s": 150,
+ "start": {
+  "road": "coast_hwy",
+  "d": 1845,
+  "radius": 16
+ },
+ "checkpoints": [
+  {
+   "road": "coast_hwy",
+   "d": 1915.0,
+   "radius": 12
+  }
+ ],
+ "rewards": {
+  "base_credits": 360,
+  "base_xp": 120,
+  "base_rep": 30,
+  "rep_type": "cooperation"
+ },
+ "wreck": {
+  "road": "logging_track",
+  "d": 420,
+  "lateral": 3
+ }
+}

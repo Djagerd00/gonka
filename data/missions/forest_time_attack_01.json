@@ -1,0 +1,75 @@
+{
+ "id": "forest_time_attack_01",
+ "type": "time_attack",
+ "map": "region",
+ "zone": "forest",
+ "name_key": "MISSION_FOREST_TA_01",
+ "min_players": 1,
+ "max_players": 4,
+ "difficulty": 2,
+ "time_limit_s": 112,
+ "gold_time_s": 62,
+ "start": {
+  "road": "forest_loop",
+  "d": 100,
+  "radius": 16
+ },
+ "checkpoints": [
+  {
+   "road": "forest_loop",
+   "d": 212.5,
+   "radius": 12
+  },
+  {
+   "road": "forest_loop",
+   "d": 325.0,
+   "radius": 12
+  },
+  {
+   "road": "forest_loop",
+   "d": 437.5,
+   "radius": 12
+  },
+  {
+   "road": "forest_loop",
+   "d": 550.0,
+   "radius": 12
+  },
+  {
+   "road": "forest_loop",
+   "d": 662.5,
+   "radius": 12
+  },
+  {
+   "road": "forest_loop",
+   "d": 775.0,
+   "radius": 12
+  },
+  {
+   "road": "forest_loop",
+   "d": 887.5,
+   "radius": 12
+  },
+  {
+   "road": "forest_loop",
+   "d": 1000.0,
+   "radius": 12
+  },
+  {
+   "road": "forest_loop",
+   "d": 1112.5,
+   "radius": 12
+  },
+  {
+   "road": "forest_loop",
+   "d": 1225.0,
+   "radius": 12
+  }
+ ],
+ "rewards": {
+  "base_credits": 260,
+  "base_xp": 90,
+  "base_rep": 20,
+  "rep_type": "rally"
+ }
+}

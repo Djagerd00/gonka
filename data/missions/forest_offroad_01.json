@@ -1,0 +1,65 @@
+{
+ "id": "forest_offroad_01",
+ "type": "offroad",
+ "map": "region",
+ "zone": "forest",
+ "name_key": "MISSION_FOREST_OFFROAD_01",
+ "min_players": 1,
+ "max_players": 4,
+ "difficulty": 2,
+ "time_limit_s": 101,
+ "gold_time_s": 56,
+ "start": {
+  "road": "logging_track",
+  "d": 30,
+  "radius": 16
+ },
+ "checkpoints": [
+  {
+   "road": "logging_track",
+   "d": 122.5,
+   "radius": 12
+  },
+  {
+   "road": "logging_track",
+   "d": 215.0,
+   "radius": 12
+  },
+  {
+   "road": "logging_track",
+   "d": 307.5,
+   "radius": 12
+  },
+  {
+   "road": "logging_track",
+   "d": 400.0,
+   "radius": 12
+  },
+  {
+   "road": "logging_track",
+   "d": 492.5,
+   "radius": 12
+  },
+  {
+   "road": "logging_track",
+   "d": 585.0,
+   "radius": 12
+  },
+  {
+   "road": "logging_track",
+   "d": 677.5,
+   "radius": 12
+  },
+  {
+   "road": "logging_track",
+   "d": 770.0,
+   "radius": 12
+  }
+ ],
+ "rewards": {
+  "base_credits": 300,
+  "base_xp": 100,
+  "base_rep": 24,
+  "rep_type": "offroad"
+ }
+}

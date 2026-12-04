@@ -17,6 +17,7 @@ enum Outcome { NONE = 0, SUCCESS = 1, FAIL_TIME = 2, FAIL_TEAM = 3 }
 enum Ev {
 	CHECKPOINT = 1, FINISHED = 2, GO = 3, REJECTED = 4, PAIRED = 5,
 	PAUSED = 6, RESUMED = 7, ABORTED = 8, DROPPED = 9, CARGO_BROKEN = 10, LAP = 11,
+	CONVOY_WARN = 12, TOW_ATTACHED = 13, TOW_BROKEN = 14, RECORD = 15,
 }
 ## Player bits in the state message.
 enum Bit { IN_TEAM = 1, IN_ZONE = 2, FINISHED = 4, DROPPED = 8, IN_PAIR = 16, REJECTED = 32 }
@@ -224,6 +225,7 @@ func state() -> Dictionary:
 		"phase": phase, "mission_id": def.id, "run_id": run_id, "elapsed_ms": elapsed_ms,
 		"countdown_ms": countdown_left_ms, "paused": paused, "pause_left_ms": maxi(0, PAUSE_MAX_MS - pause_ms),
 		"team_next": _mode_team_next(), "paired_hold_ms": _mode_hold_ms(), "outcome": outcome, "players": players,
+		"obj": _mode_obj(), "obj_slot": _mode_obj_slot(),
 	}
 
 
@@ -474,7 +476,7 @@ func scores_of(m: Member) -> Dictionary:
 		"time": Rewards.time_score(float(member_time_ms(m)) / 1000.0, def.gold_time_s, def.time_limit_s),
 		"care": _mode_care(m),
 		"teamwork": Rewards.teamwork_score(party_size, float(m.near_ms) / sampled, paired_frac),
-		"route": Rewards.route_score(float(m.offroad_ms) / sampled),
+		"route": _mode_route(m, float(m.offroad_ms) / sampled),
 	}
 
 
@@ -511,7 +513,7 @@ func _enter_results() -> void:
 			"saved": bool(a.get("saved", false)), "level_up": bool(a.get("level_up", false)),
 			"level": int(a.get("level", 0)), "credits_total": int(a.get("credits_total", 0)),
 			"xp_now": int(a.get("xp_now", 0)), "xp_next": int(a.get("xp_next", 0)),
-			"place": _mode_place(m),
+			"place": _mode_place(m), "record": bool(a.get("record", false)),
 		})
 	results = {
 		"mission_id": def.id, "run_id": run_id, "outcome": outcome, "time_ms": elapsed_ms,
@@ -639,6 +641,20 @@ func _mode_care(m: Member) -> float:
 
 ## Cargo integrity 0..100 for the HUD (255 = no cargo).
 func _mode_cargo(_m: Member) -> int:
+	return 255
+
+
+func _mode_route(_m: Member, offroad_fraction: float) -> float:
+	return Rewards.route_score(offroad_fraction)
+
+
+## A mission object to draw (rescue: the broken car), Vector3.INF = none.
+func _mode_obj() -> Vector3:
+	return Vector3.INF
+
+
+## Slot that has the object (rescue: the tow car), 255 = nobody.
+func _mode_obj_slot() -> int:
 	return 255
 
 

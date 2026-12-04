@@ -1,7 +1,7 @@
 {
  "id": "coastal_delivery_03",
  "type": "delivery",
- "map": "coastal",
+ "map": "region",
  "zone": "coastal",
  "name_key": "MISSION_COASTAL_DELIVERY_03",
  "min_players": 1,

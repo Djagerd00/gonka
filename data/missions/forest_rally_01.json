@@ -1,0 +1,99 @@
+{
+ "id": "forest_rally_01",
+ "type": "checkpoint_rally",
+ "map": "region",
+ "zone": "forest",
+ "name_key": "MISSION_FOREST_RALLY_01",
+ "min_players": 2,
+ "max_players": 4,
+ "difficulty": 3,
+ "time_limit_s": 220,
+ "gold_time_s": 122,
+ "start": {
+  "road": "forest_loop",
+  "d": 600,
+  "radius": 16
+ },
+ "checkpoints": [
+  {
+   "road": "forest_loop",
+   "d": 740.8,
+   "radius": 12,
+   "paired": false
+  },
+  {
+   "road": "forest_loop",
+   "d": 881.7,
+   "radius": 12,
+   "paired": false
+  },
+  {
+   "road": "forest_loop",
+   "d": 1022.5,
+   "radius": 12,
+   "paired": true
+  },
+  {
+   "road": "forest_loop",
+   "d": 1163.3,
+   "radius": 12,
+   "paired": false
+  },
+  {
+   "road": "forest_loop",
+   "d": 1304.2,
+   "radius": 12,
+   "paired": false
+  },
+  {
+   "road": "forest_loop",
+   "d": 1445.0,
+   "radius": 12,
+   "paired": true
+  },
+  {
+   "road": "forest_loop",
+   "d": 1585.8,
+   "radius": 12,
+   "paired": false
+  },
+  {
+   "road": "forest_loop",
+   "d": 1726.7,
+   "radius": 12,
+   "paired": false
+  },
+  {
+   "road": "forest_loop",
+   "d": 1867.5,
+   "radius": 12,
+   "paired": true
+  },
+  {
+   "road": "forest_loop",
+   "d": 2008.3,
+   "radius": 12,
+   "paired": false
+  },
+  {
+   "road": "forest_loop",
+   "d": 2149.2,
+   "radius": 12,
+   "paired": false
+  },
+  {
+   "road": "forest_loop",
+   "d": 2290.0,
+   "radius": 12,
+   "paired": true
+  }
+ ],
+ "rewards": {
+  "base_credits": 380,
+  "base_xp": 140,
+  "base_rep": 32,
+  "rep_type": "rally"
+ },
+ "paired_radius": 25,
+ "paired_hold_s": 1.5
+}

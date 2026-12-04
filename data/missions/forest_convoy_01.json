@@ -1,0 +1,70 @@
+{
+ "id": "forest_convoy_01",
+ "type": "convoy",
+ "map": "region",
+ "zone": "forest",
+ "name_key": "MISSION_FOREST_CONVOY_01",
+ "min_players": 2,
+ "max_players": 2,
+ "difficulty": 3,
+ "time_limit_s": 158,
+ "gold_time_s": 88,
+ "start": {
+  "road": "coast_hwy",
+  "d": 1580,
+  "radius": 16
+ },
+ "checkpoints": [
+  {
+   "road": "coast_hwy",
+   "d": 1740.2,
+   "radius": 12
+  },
+  {
+   "road": "coast_hwy",
+   "d": 1900.4,
+   "radius": 12
+  },
+  {
+   "road": "coast_hwy",
+   "d": 2060.7,
+   "radius": 12
+  },
+  {
+   "road": "coast_hwy",
+   "d": 2220.9,
+   "radius": 12
+  },
+  {
+   "road": "coast_hwy",
+   "d": 2381.1,
+   "radius": 12
+  },
+  {
+   "road": "coast_hwy",
+   "d": 2541.3,
+   "radius": 12
+  },
+  {
+   "road": "coast_hwy",
+   "d": 2701.6,
+   "radius": 12
+  },
+  {
+   "road": "coast_hwy",
+   "d": 2861.8,
+   "radius": 12
+  },
+  {
+   "road": "coast_hwy",
+   "d": 3022.0,
+   "radius": 12
+  }
+ ],
+ "rewards": {
+  "base_credits": 360,
+  "base_xp": 130,
+  "base_rep": 30,
+  "rep_type": "cooperation"
+ }
+}

@@ -40,6 +40,8 @@ var map_id := ""
 var players: Array[Dictionary] = []
 var rtt_ms := 0.0
 var world_time_h := 10.0
+## Weather index (WeatherCycle.STATES) from the server.
+var weather := 0
 var last_fail := 0
 ## Last own state the server knew (sent with JOIN_OK on resume).
 var resume_state: NetCarState
@@ -360,6 +362,7 @@ func _handle(pkt: PackedByteArray) -> void:
 			event_received.emit(int(m["event"]), int(m["slot"]), st)
 		NetProtocol.Msg.WORLD:
 			world_time_h = float(m["world_time_h"])
+			weather = int(m["weather"])
 		NetProtocol.Msg.MISSION:
 			mission = m
 			mission_rx_ms = now_ms()

@@ -1,0 +1,14 @@
+{
+ "_doc": "GDD §5.3 weather: the server changes the state every 3-6 minutes by this table (row = current state). snow happens only in zone C; elsewhere it falls as rain (and rain is snow in the mountains).",
+ "states": ["clear", "cloudy", "rain", "fog", "snow"],
+ "min_s": 180, "max_s": 360,
+ "transitions": {
+  "clear":  {"clear": 0.35, "cloudy": 0.45, "fog": 0.1, "rain": 0.1},
+  "cloudy": {"clear": 0.35, "cloudy": 0.15, "rain": 0.3, "fog": 0.1, "snow": 0.1},
+  "rain":   {"cloudy": 0.5, "rain": 0.2, "clear": 0.2, "fog": 0.1},
+  "fog":    {"clear": 0.5, "cloudy": 0.4, "fog": 0.1},
+  "snow":   {"cloudy": 0.6, "snow": 0.2, "clear": 0.2}
+ },
+ "fog_density": {"clear": 0.006, "cloudy": 0.008, "rain": 0.014, "fog": 0.035, "snow": 0.02},
+ "day_length_s": 1200
+}

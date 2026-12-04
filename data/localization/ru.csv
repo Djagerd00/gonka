@@ -268,3 +268,34 @@ GARAGE_DONE_TUNE,Готово — машина стала лучше
 GARAGE_DONE_PAINT,Покрасили!
 GARAGE_ERR_BAD_LEVEL,Сначала предыдущий уровень
 GARAGE_ERR_ALREADY_FITTED,Эти шины уже стоят
+ZONE_FOREST,Дикий лес
+ZONE_MOUNTAIN,Горный перевал
+ZONE_COASTAL,Побережье
+ZONE_FROM_LEVEL,с %d-го уровня
+CAR_ZEPHYR_RS,Zephyr RS
+CAR_APEX_V10,Apex V10
+CAR_VOLTA_X,Volta X
+CAR_FJORD_WRX,Fjord WRX
+CAR_BISON_4X4,Bison 4x4
+CAR_RIDGE_RAIDER,Ridge Raider
+CAR_THUNDER_V8,Thunder V8
+CAR_BRAWLER_SS,Brawler SS
+MISSION_GOAL_CONVOY,Колонна: точка %d из %d · разрыв %d м (держитесь ближе 60 м)
+MISSION_GOAL_RESCUE_FIND,Найдите сломанную машину и остановитесь рядом — зацепим трос
+MISSION_GOAL_RESCUE_TOW,"Тащите машину в мастерскую: плавно, не быстрее 70 км/ч"
+MISSION_GOAL_RESCUE_ESCORT,Напарник тащит машину — сопровождайте его
+MISSION_WRECK,Сломана
+MISSION_EV_CONVOY_WARN,Разрыв %d м — догоняйте!
+MISSION_EV_TOW_ATTACHED,Трос зацеплен!
+MISSION_EV_TOW_ATTACHED_OTHER,%s зацепил трос
+MISSION_EV_TOW_BROKEN,Трос оборвался! (%d из 3)
+RESULTS_RECORD,Новый личный рекорд!
+MISSION_FOREST_RALLY_01,Лесное ралли
+MISSION_FOREST_OFFROAD_01,Лесные тропы
+MISSION_FOREST_CONVOY_01,Колонна лесовозов
+MISSION_FOREST_RESCUE_01,Застрял у озера
+MISSION_FOREST_TA_01,Лесной круг на время
+MISSION_MOUNTAIN_SPRINT_01,Подъём на перевал
+MISSION_MOUNTAIN_DELIVERY_01,Лекарства в посёлок
+MISSION_MOUNTAIN_TA_01,Ледяное озеро на время
+MISSION_MOUNTAIN_RESCUE_01,Сход с трассы

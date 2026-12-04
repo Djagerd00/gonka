@@ -309,10 +309,12 @@ class Lobby:
                     found.append(mission_id[7:])
             stats = data.setdefault("stats", {"km": 0.0, "missions": 0, "best_times": {}})
             stats["km"] = round(float(stats.get("km", 0.0)) + float(km), 3)
+            record = False
             if completed:
                 stats["missions"] = int(stats.get("missions", 0)) + 1
                 best = stats.setdefault("best_times", {})
                 if time_ms > 0 and (mission_id not in best or int(time_ms) < int(best[mission_id])):
+                    record = mission_id in best  # a first finish is not a "new record"
                     best[mission_id] = int(time_ms)
             c.execute("UPDATE profiles SET data = ? WHERE id = ?", (dumps(data), profile_id))
             result = {
@@ -321,6 +323,8 @@ class Lobby:
                 "farm_factor": factor,
                 "applied": {"credits": got_credits, "xp": got_xp, "rep": got_rep},
                 "level_up": level_up,
+                "record": record,
+                "best_ms": int(stats.get("best_times", {}).get(mission_id, 0)),
                 "profile": {"level": level, "xp": cur, "xp_next": xp_to_next(level), "credits": data["credits"]},
             }
             c.execute(
