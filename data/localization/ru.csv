@@ -212,3 +212,36 @@ CARGO_FRAGILE,Хрупкий груз
 CARGO_BIG,Большой груз: не быстрее 100 км/ч
 SECRET_FOUND,Секрет найден! +%d Cr
 SECRET_ALREADY,Этот секрет вы уже находили
+GARAGE_TITLE,Гараж
+GARAGE_CLOSE,Назад
+GARAGE_OFFLINE,Без профиля: доступны свои машины
+GARAGE_STAT_SPEED,Скорость
+GARAGE_STAT_ACCEL,Разгон
+GARAGE_STAT_HANDLING,Управление
+GARAGE_STAT_BRAKES,Торможение
+GARAGE_STAT_OFFROAD,Проходимость
+GARAGE_SPEC,%s · %s · %d км/ч · 0–100 за %.1f с · %d кг
+GARAGE_SELECT,Выбрать
+GARAGE_CURRENT,Сейчас на ней
+GARAGE_SELL,Продать за %d Cr
+GARAGE_BUY,Купить за %d Cr
+GARAGE_NEED_LEVEL,Нужен уровень %d
+GARAGE_NEED_LOBBY,Покупки проходят через сервер профилей — укажите адрес лобби в настройках
+GARAGE_WAIT,Связываемся с сервером…
+GARAGE_DONE_BUY,Машина куплена!
+GARAGE_DONE_SELL,Машина продана
+GARAGE_DONE_SELECT,Машина выбрана
+GARAGE_ERR_NOT_ENOUGH_CREDITS,Не хватает кредитов
+GARAGE_ERR_LEVEL_TOO_LOW,Нужен более высокий уровень
+GARAGE_ERR_ALREADY_OWNED,Эта машина уже ваша
+GARAGE_ERR_LAST_CAR,Нельзя продать последнюю машину
+GARAGE_ERR_NETWORK,Лобби недоступно — проверьте интернет
+MENU_GARAGE,Гараж
+HUD_OPEN_GARAGE,Гараж
+HUD_REPAIR,Мастерская
+TOAST_REFUELED,Нитро заправлено
+MAP_TITLE,Карта
+MAP_HINT,"Нажмите на задание или место, чтобы отметить его — стрелка покажет направление"
+MAP_MARKED,Отмечено: %s
+PAUSE_MAP,Карта
+WAYPOINT_REACHED,Вы на месте

@@ -7,6 +7,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import os
 import math
 import re
 import secrets
@@ -40,6 +41,15 @@ REP_TYPES = ("street", "rally", "offroad", "delivery", "cooperation")
 MAX_REWARD_CREDITS = 50_000
 MAX_REWARD_XP = 20_000
 MAX_REWARD_REP = 5_000
+
+
+CATALOG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "catalog.json")
+
+
+def load_catalog(path: str = CATALOG_PATH) -> dict:
+    """Prices the lobby trusts (GDD §6.5: purchases are validated by the server)."""
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
 
 
 def xp_to_next(level: int) -> int:
@@ -101,11 +111,13 @@ class Lobby:
         default_server: GameServer,
         server_secret: str,
         clock: Callable[[], float] = time.time,
+        catalog: dict | None = None,
     ):
         self.db = db
         self.default_server = default_server
         self.server_secret = server_secret
         self.clock = clock
+        self.catalog = catalog if catalog is not None else load_catalog()
 
     # --- profiles -----------------------------------------------------------
 
@@ -316,6 +328,74 @@ class Lobby:
                 (nonce, profile_id, mission_id, 1 if completed else 0, now, dumps(result)),
             )
         return result
+
+    # --- garage (M4): buy, sell, select; prices from catalog.json ---------------------
+
+    def _garage_tx(self, token: str, change) -> dict:
+        with self.db.tx() as c:
+            row = c.execute("SELECT * FROM profiles WHERE token = ?", (token or "",)).fetchone()
+            if row is None:
+                raise LobbyError(401, "bad_token")
+            data = loads(row["data"])
+            change(data)
+            c.execute("UPDATE profiles SET data = ? WHERE id = ?", (dumps(data), row["id"]))
+            return self._public(row["id"], data)
+
+    def _catalog_car(self, car_id: str) -> dict:
+        if not CAR_RE.match(car_id or ""):
+            raise LobbyError(400, "bad_car_id")
+        car = self.catalog.get("cars", {}).get(car_id)
+        if car is None:
+            raise LobbyError(404, "unknown_car")
+        return car
+
+    def buy_car(self, token: str, car_id: str) -> dict:
+        car = self._catalog_car(car_id)
+
+        def change(data: dict) -> None:
+            if any(c.get("id") == car_id for c in data["cars"]):
+                raise LobbyError(409, "already_owned")
+            if int(data.get("level", 1)) < int(car["unlock_level"]):
+                raise LobbyError(403, "level_too_low")
+            price = int(car["price"])
+            if int(data.get("credits", 0)) < price:
+                raise LobbyError(402, "not_enough_credits")
+            data["credits"] = int(data["credits"]) - price
+            data["cars"].append({"id": car_id, "tuning": {}, "cosmetics": [], "damage": 0, "xp": 0})
+            data["selected_car"] = car_id
+
+        return self._garage_tx(token, change)
+
+    def sell_car(self, token: str, car_id: str) -> dict:
+        car = self._catalog_car(car_id)
+
+        def change(data: dict) -> None:
+            if not any(c.get("id") == car_id for c in data["cars"]):
+                raise LobbyError(403, "car_not_owned")
+            if len(data["cars"]) <= 1:
+                raise LobbyError(409, "last_car")
+            data["cars"] = [c for c in data["cars"] if c.get("id") != car_id]
+            refund = round_half_up(int(car["price"]) * float(self.catalog.get("sell_share", 0.5)))
+            data["credits"] = int(data.get("credits", 0)) + refund
+            if data.get("selected_car") == car_id:
+                data["selected_car"] = data["cars"][0]["id"]
+
+        return self._garage_tx(token, change)
+
+    def select_car(self, token: str, car_id: str) -> dict:
+        self._catalog_car(car_id)
+
+        def change(data: dict) -> None:
+            if not any(c.get("id") == car_id for c in data["cars"]):
+                raise LobbyError(403, "car_not_owned")
+            data["selected_car"] = car_id
+
+        return self._garage_tx(token, change)
+
+    def owns_car(self, profile_id: str, car_id: str) -> bool:
+        with self.db.tx() as c:
+            row = c.execute("SELECT data FROM profiles WHERE id = ?", (profile_id,)).fetchone()
+        return row is not None and any(c.get("id") == car_id for c in loads(row["data"]).get("cars", []))
 
     def stats(self) -> dict:
         with self.db.tx() as c:

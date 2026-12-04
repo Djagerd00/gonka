@@ -7,6 +7,7 @@ signal resume_requested
 signal reset_requested
 ## Online: the player leaves the running mission (shown only while in one).
 signal leave_mission_requested
+signal map_requested
 
 var _panel: Control
 var _settings: SettingsPanel
@@ -51,6 +52,7 @@ func _build() -> void:
 	var items := [
 		["PAUSE_RESUME", func() -> void: resume_requested.emit()],
 		["PAUSE_RESET_CAR", func() -> void: reset_requested.emit()],
+		["PAUSE_MAP", func() -> void: map_requested.emit()],
 		["PAUSE_SETTINGS", _open_settings],
 		["PAUSE_MAIN_MENU", Game.goto_menu],
 	]
@@ -63,7 +65,7 @@ func _build() -> void:
 	_leave_btn.pressed.connect(func() -> void: leave_mission_requested.emit())
 	_leave_btn.visible = _mission_active
 	v.add_child(_leave_btn)
-	v.move_child(_leave_btn, 3)
+	v.move_child(_leave_btn, 4)
 
 
 func set_mission_active(active: bool) -> void:

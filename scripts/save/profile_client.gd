@@ -61,6 +61,23 @@ func ensure_profile(device_id: String, nickname: String) -> Dictionary:
 	return r
 
 
+## Garage (M4): the lobby checks credits, level and ownership and returns the profile.
+func garage(action: String, car_id: String) -> Dictionary:
+	var r: Dictionary = await request_json(HTTPClient.METHOD_POST, "/v1/garage/" + action, {"car_id": car_id})
+	if bool(r["ok"]) and r["data"] is Dictionary:
+		profile = r["data"]
+	return r
+
+
+func owned_cars() -> PackedStringArray:
+	var out := PackedStringArray()
+	for c: Dictionary in profile.get("cars", []):
+		out.append(String(c.get("id", "")))
+	if out.is_empty():
+		out.append("pico_city")
+	return out
+
+
 func create_room(car_id: String) -> Dictionary:
 	return await request_json(HTTPClient.METHOD_POST, "/v1/rooms", {"car_id": car_id})
 

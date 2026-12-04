@@ -1,0 +1,22 @@
+{
+ "_doc": "Prices and unlock levels the lobby trusts for purchases (GDD \u00a76.3, \u00a76.5). Must match resources/vehicles/*.tres and resources/tuning (checked by tests/test_catalog.gd).",
+ "sell_share": 0.5,
+ "cars": {
+  "kestrel_gt": {
+   "price": 18000,
+   "unlock_level": 4
+  },
+  "pico_city": {
+   "price": 0,
+   "unlock_level": 1
+  },
+  "taiga_r4": {
+   "price": 30000,
+   "unlock_level": 7
+  },
+  "vela_sedan": {
+   "price": 3500,
+   "unlock_level": 1
+  }
+ }
+}

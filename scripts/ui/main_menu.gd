@@ -71,6 +71,9 @@ func _build() -> void:
 	var online := UiTheme.make_button(tr("MENU_ONLINE"), 460)
 	online.pressed.connect(Game.goto_online_menu.bind(""))
 	buttons.add_child(online)
+	var garage_btn := UiTheme.make_button(tr("MENU_GARAGE"), 460)
+	garage_btn.pressed.connect(_open_garage)
+	buttons.add_child(garage_btn)
 	var settings_btn := UiTheme.make_button(tr("MENU_SETTINGS"), 460)
 	settings_btn.pressed.connect(_open_settings)
 	buttons.add_child(settings_btn)
@@ -103,8 +106,17 @@ func _refresh_profile() -> void:
 	var r: Dictionary = await Game.profile.ensure_profile(Game.device_id(), Game.nickname())
 	if bool(r.get("ok", false)):
 		Settings.set_value("network", "profile_token", Game.profile.token)
+		var chosen := String(Game.profile.profile.get("selected_car", ""))
+		if Game.profile.owned_cars().has(chosen):
+			Game.set_selected_car(chosen)
 	if is_instance_valid(_profile_label):
 		_show_profile()
+
+
+func _open_garage() -> void:
+	var g := GarageScreen.new()
+	add_child(g)
+	g.closed.connect(func(_changed: bool) -> void: _show_profile())
 
 
 func _open_settings() -> void:

@@ -3,7 +3,7 @@ extends Node
 ## the long-lived online objects (NetClient, ProfileClient, optional LAN NetServer),
 ## which must survive scene changes.
 
-const VERSION := "0.3.0-m3"
+const VERSION := "0.4.0-m4"
 const SCENE_MENU := "res://scenes/ui/main_menu.tscn"
 const SCENE_TEST_TRACK := "res://scenes/world/test_track.tscn"
 ## The drive world (M4): one scene, the map comes from world_map.
@@ -36,6 +36,9 @@ func _ready() -> void:
 	is_server = OS.has_feature("dedicated_server") or DisplayServer.get_name() == "headless"
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	InputSetup.ensure_actions()
+	var saved_car := Settings.get_string("general", "selected_car")
+	if VehicleRegistry.get_def(saved_car) != null:
+		selected_car_id = saved_car
 	_ensure_audio_buses()
 	Settings.apply_audio()
 	net = NetClient.new()
@@ -98,6 +101,14 @@ func nickname() -> String:
 	if n == "":
 		n = tr("NICK_DEFAULT") % device_id().substr(0, 4).to_upper()
 	return n
+
+
+## Garage choice: remembered locally; with a lobby profile the lobby has the last word.
+func set_selected_car(car_id: String) -> void:
+	if VehicleRegistry.get_def(car_id) == null:
+		return
+	selected_car_id = car_id
+	Settings.set_value("general", "selected_car", car_id)
 
 
 func car_color() -> Color:

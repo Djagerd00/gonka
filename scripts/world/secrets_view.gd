@@ -29,6 +29,10 @@ func setup(secrets: Array, heightfield: TerrainBuilder.Heightfield, car: Node3D,
 		_stars[String(s["id"])] = mi
 
 
+func set_car(car: Node3D) -> void:
+	_car = car
+
+
 func mark_found(id: String) -> void:
 	_found[id] = true
 	if _stars.has(id):

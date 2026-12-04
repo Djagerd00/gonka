@@ -11,7 +11,7 @@ import threading
 from contextlib import contextmanager
 from typing import Iterator
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2  # 2 = M4: selected_car, secrets
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -76,6 +76,8 @@ def default_profile_data(nickname: str) -> dict:
         "xp": 0,
         "credits": 0,
         "cars": [{"id": "pico_city", "tuning": {}, "cosmetics": [], "damage": 0, "xp": 0}],
+        "selected_car": "pico_city",
+        "secrets": [],
         "reputation": {},
         "achievements": [],
         "stats": {"km": 0.0, "missions": 0, "best_times": {}},
@@ -83,12 +85,17 @@ def default_profile_data(nickname: str) -> dict:
 
 
 def migrate_profile(data: dict) -> dict:
-    """Upgrades a stored profile document to SCHEMA_VERSION (no-op for v1)."""
+    """Upgrades a stored profile document to SCHEMA_VERSION."""
     version = int(data.get("schema_version", 0))
     if version < 1:
         base = default_profile_data(str(data.get("nickname", "Player")))
         base.update({k: v for k, v in data.items() if k in base})
         data = base
+    if version < 2:
+        cars = data.get("cars") or [{"id": "pico_city", "tuning": {}, "cosmetics": [], "damage": 0, "xp": 0}]
+        data["cars"] = cars
+        data.setdefault("selected_car", cars[0]["id"])
+        data.setdefault("secrets", [])
     data["schema_version"] = SCHEMA_VERSION
     return data
 

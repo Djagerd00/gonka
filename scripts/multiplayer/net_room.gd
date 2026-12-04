@@ -176,6 +176,18 @@ func start(peer_id: int, p_map_id: String) -> bool:
 	return true
 
 
+## The player switched cars (garage). Not during a mission run.
+func change_car(peer_id: int, car_id: String, top_speed_kmh: float) -> bool:
+	var s := find_by_peer(peer_id)
+	if s == null or s.car_id == car_id:
+		return false
+	s.car_id = car_id
+	s.top_speed_kmh = top_speed_kmh
+	s.move_budget = TELEPORT_DIST
+	roster_dirty = true
+	return true
+
+
 ## The server moves the car itself (start grid, correction): the next TELEPORT state
 ## near `pos` is expected and accepted.
 func issue_teleport(slot_id: int, pos: Vector3) -> void:

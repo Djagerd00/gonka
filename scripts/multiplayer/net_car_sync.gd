@@ -30,10 +30,7 @@ func setup(p_net: NetClient, p_car: CarController, p_hud: Hud) -> void:
 	net = p_net
 	car = p_car
 	hud = p_hud
-	car.teleported.connect(func() -> void:
-		_teleport_pending = true
-		_teleport_wait = 2
-	)
+	attach_car(car)
 	net.event_received.connect(_on_event)
 	net.connection_lost.connect(func() -> void: Events.toast.emit(tr("NET_LOST")))
 	net.reconnected.connect(func() -> void:
@@ -100,6 +97,17 @@ static func build_state(c: CarController, teleport: bool) -> NetCarState:
 	return st
 
 
+## Follows a (new) local car: teleports are reported to the server as such.
+func attach_car(c: CarController) -> void:
+	car = c
+	car.teleported.connect(func() -> void:
+		_teleport_pending = true
+		_teleport_wait = 2
+	)
+	_teleport_pending = true
+	_teleport_wait = 2
+
+
 func _spawn_remote(s: int) -> RemoteCar:
 	var p := net.player(s)
 	if p.is_empty():
@@ -111,6 +119,7 @@ func _spawn_remote(s: int) -> RemoteCar:
 		return null
 	var rc := RemoteCar.new()
 	rc.setup(s, def, p.get("color", Color.WHITE), String(p.get("nickname", "")))
+	rc.set_meta("car_id", def.id)
 	get_parent().add_child(rc)
 	remote_cars[s] = rc
 	return rc
@@ -157,7 +166,9 @@ func _on_event(event: int, slot: int, st: NetCarState) -> void:
 
 func _on_roster_changed() -> void:
 	for s: int in remote_cars.keys():
-		if net.player(s).is_empty():
+		var p := net.player(s)
+		# Gone, or changed the car in the garage (M4): rebuilt on the next snapshot.
+		if p.is_empty() or String(p.get("car_id", "")) != String((remote_cars[s] as RemoteCar).get_meta("car_id", "")):
 			(remote_cars[s] as RemoteCar).queue_free()
 			remote_cars.erase(s)
 

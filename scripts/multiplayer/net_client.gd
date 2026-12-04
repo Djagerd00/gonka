@@ -145,6 +145,11 @@ func send_start(p_map_id: String) -> void:
 		_send(NetProtocol.start(p_map_id), true)
 
 
+func send_car(car_id: String) -> void:
+	if status == Status.IN_ROOM:
+		_send(NetProtocol.car(car_id), true)
+
+
 func send_mission_cmd(cmd: int) -> void:
 	if status == Status.IN_ROOM and not mission.is_empty():
 		_send(NetProtocol.mission_cmd(cmd, int(mission.get("run_id", 0))), true)

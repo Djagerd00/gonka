@@ -212,3 +212,36 @@ CARGO_FRAGILE,Fragile cargo
 CARGO_BIG,Oversized load: max 100 km/h
 SECRET_FOUND,Secret found! +%d Cr
 SECRET_ALREADY,You have found this secret before
+GARAGE_TITLE,Garage
+GARAGE_CLOSE,Back
+GARAGE_OFFLINE,No profile: only your own cars
+GARAGE_STAT_SPEED,Speed
+GARAGE_STAT_ACCEL,Acceleration
+GARAGE_STAT_HANDLING,Handling
+GARAGE_STAT_BRAKES,Braking
+GARAGE_STAT_OFFROAD,Off-road
+GARAGE_SPEC,%s · %s · %d km/h · 0–100 in %.1f s · %d kg
+GARAGE_SELECT,Choose
+GARAGE_CURRENT,Your current car
+GARAGE_SELL,Sell for %d Cr
+GARAGE_BUY,Buy for %d Cr
+GARAGE_NEED_LEVEL,Requires level %d
+GARAGE_NEED_LOBBY,Purchases go through the profile server — set the lobby address in Settings
+GARAGE_WAIT,Contacting the server…
+GARAGE_DONE_BUY,Car bought!
+GARAGE_DONE_SELL,Car sold
+GARAGE_DONE_SELECT,Car chosen
+GARAGE_ERR_NOT_ENOUGH_CREDITS,Not enough credits
+GARAGE_ERR_LEVEL_TOO_LOW,Your level is too low
+GARAGE_ERR_ALREADY_OWNED,You already own this car
+GARAGE_ERR_LAST_CAR,You cannot sell your last car
+GARAGE_ERR_NETWORK,The lobby is unreachable — check the connection
+MENU_GARAGE,Garage
+HUD_OPEN_GARAGE,Garage
+HUD_REPAIR,Workshop
+TOAST_REFUELED,Nitro refilled
+MAP_TITLE,Map
+MAP_HINT,Tap a mission or a place to mark it — the arrow will point the way
+MAP_MARKED,Marked: %s
+PAUSE_MAP,Map
+WAYPOINT_REACHED,You have arrived

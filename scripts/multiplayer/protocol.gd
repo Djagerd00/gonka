@@ -5,7 +5,7 @@ extends RefCounted
 ## reliable for events, unreliable-ordered for car states and snapshots.
 
 enum Msg {
-	JOIN = 1, STATE = 2, LEAVE = 3, PING = 4, READY = 5, START = 6, MISSION_CMD = 7,
+	JOIN = 1, STATE = 2, LEAVE = 3, PING = 4, READY = 5, START = 6, MISSION_CMD = 7, CAR = 8,
 	JOIN_OK = 129, JOIN_FAIL = 130, ROSTER = 131, SNAPSHOT = 132, PONG = 133, EVENT = 134, WORLD = 135, STARTED = 136,
 	MISSION = 137, MISSION_EVENT = 138, RESULTS = 139, SECRET = 140,
 }
@@ -60,6 +60,11 @@ static func ready(is_ready: bool) -> PackedByteArray:
 
 static func start(map_id: String) -> PackedByteArray:
 	return NetWriter.new().u8(Msg.START).str8(map_id).bytes()
+
+
+## The player switched cars in the garage (M4).
+static func car(car_id: String) -> PackedByteArray:
+	return NetWriter.new().u8(Msg.CAR).str8(car_id).bytes()
 
 
 static func mission_cmd(cmd: int, run_id: int) -> PackedByteArray:
@@ -196,6 +201,8 @@ static func decode(data: PackedByteArray) -> Dictionary:
 			m["ready"] = r.u8() != 0
 		Msg.START, Msg.STARTED:
 			m["map_id"] = r.str8()
+		Msg.CAR:
+			m["car_id"] = r.str8()
 		Msg.MISSION_CMD:
 			m["cmd"] = r.u8()
 			m["run_id"] = r.u32()

@@ -170,6 +170,8 @@ func _handle(from: int, pkt: PackedByteArray) -> void:
 				Log.info("net", "room %s: drive started on %s" % [room.code, room.map_id])
 				directors[room.code] = MissionDirector.new(room, room.map_id)
 				_broadcast(room, NetProtocol.started(room.map_id), true)
+		NetProtocol.Msg.CAR:
+			_on_car(room, from, String(m["car_id"]))
 		NetProtocol.Msg.MISSION_CMD:
 			var dir: MissionDirector = directors.get(room.code)
 			var slot := room.find_by_peer(from)
@@ -353,6 +355,40 @@ func _send(peer_id: int, bytes: PackedByteArray, reliable: bool) -> void:
 	_peer.transfer_mode = (MultiplayerPeer.TRANSFER_MODE_RELIABLE if reliable
 		else MultiplayerPeer.TRANSFER_MODE_UNRELIABLE_ORDERED)
 	_peer.put_packet(bytes)
+
+
+# --- garage (M4) -------------------------------------------------------------
+
+## A player switched cars. With a lobby the server asks whether the profile owns it.
+func _on_car(room: NetRoom, from: int, car_id: String) -> void:
+	var def := VehicleRegistry.get_def(car_id)
+	var slot := room.find_by_peer(from)
+	if def == null or slot == null:
+		return
+	var dir: MissionDirector = directors.get(room.code)
+	if dir != null and dir.run != null and dir.run.member_by_slot(slot.id) != null \
+			and dir.run.phase in [Mission.Phase.COUNTDOWN, Mission.Phase.RUNNING]:
+		return # not in the middle of a mission
+	var top := def.top_speed_kph * 1.1
+	if lobby_url == "" or not slot.identity.begins_with("p:"):
+		room.change_car(from, car_id, top)
+		return
+	var req := HTTPRequest.new()
+	req.timeout = REWARD_TIMEOUT_S
+	add_child(req)
+	req.request_completed.connect(func(result: int, http: int, _h: PackedStringArray, raw: PackedByteArray) -> void:
+		req.queue_free()
+		var data: Variant = JSON.parse_string(raw.get_string_from_utf8()) if result == HTTPRequest.RESULT_SUCCESS else null
+		if http == 200 and data is Dictionary and bool((data as Dictionary).get("owned", false)) and rooms.get(room.code) == room:
+			room.change_car(from, car_id, top)
+		else:
+			Log.warn("net", "car change to %s refused for %s" % [car_id, slot.identity])
+	)
+	var body := JSON.stringify({"profile_id": slot.identity.substr(2), "car_id": car_id})
+	if req.request(lobby_url.trim_suffix("/") + "/internal/owns",
+			PackedStringArray(["Content-Type: application/json", "X-Server-Secret: " + server_secret]),
+			HTTPClient.METHOD_POST, body) != OK:
+		req.queue_free()
 
 
 # --- missions ----------------------------------------------------------------

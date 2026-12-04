@@ -41,6 +41,15 @@ class HeartbeatRoom(BaseModel):
     players: int = 0
 
 
+class CarIn(BaseModel):
+    car_id: str = Field(min_length=1, max_length=32)
+
+
+class OwnsIn(BaseModel):
+    profile_id: str = Field(min_length=1, max_length=64)
+    car_id: str = Field(min_length=1, max_length=32)
+
+
 class RewardIn(BaseModel):
     profile_id: str = Field(min_length=1, max_length=64)
     mission_id: str = Field(min_length=1, max_length=64)
@@ -113,6 +122,22 @@ def create_app(config: Config | None = None) -> FastAPI:
     def leave_room(code: str, token: str = Depends(bearer)) -> dict:
         lobby.leave_room(token, code)
         return {"ok": True}
+
+    @app.post("/v1/garage/buy")
+    def garage_buy(body: CarIn, token: str = Depends(bearer)) -> dict:
+        return lobby.buy_car(token, body.car_id)
+
+    @app.post("/v1/garage/sell")
+    def garage_sell(body: CarIn, token: str = Depends(bearer)) -> dict:
+        return lobby.sell_car(token, body.car_id)
+
+    @app.post("/v1/garage/select")
+    def garage_select(body: CarIn, token: str = Depends(bearer)) -> dict:
+        return lobby.select_car(token, body.car_id)
+
+    @app.post("/internal/owns", dependencies=[Depends(server_auth)])
+    def owns(body: OwnsIn) -> dict:
+        return {"owned": lobby.owns_car(body.profile_id, body.car_id)}
 
     @app.post("/internal/verify", dependencies=[Depends(server_auth)])
     def verify(body: VerifyIn) -> dict:

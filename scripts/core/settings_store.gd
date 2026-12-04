@@ -38,6 +38,7 @@ const DEFAULTS := {
 	"general": {
 		"language": "ru",
 		"device_id": "",
+		"selected_car": "pico_city", # last chosen car (the lobby profile wins when online)
 	},
 	"network": {
 		"lobby_url": "", # e.g. https://lobby.example.com (developer setting, GDD §3)

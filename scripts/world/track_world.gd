@@ -31,6 +31,7 @@ var secrets_view: SecretsView
 var places: Array = []
 var secrets: Array = []
 
+var _garage: GarageScreen
 var _chunks: Array[MeshInstance3D] = []
 ## Terrain chunks still to build (streaming, nearest to the car first).
 var _chunk_queue: Array[Vector2i] = []
@@ -162,6 +163,92 @@ func _stream_chunks() -> void:
 	_chunk_queue.remove_at(best)
 
 
+## The place the car stands at (within its pad, slow), or {}.
+func current_place() -> Dictionary:
+	if car == null:
+		return {}
+	var p := car.global_position
+	for pl: Dictionary in places:
+		var pos: Array = pl["pos"]
+		if Vector2(p.x - float(pos[0]), p.z - float(pos[1])).length() < float(pl.get("radius", 9.0)) + 3.0 \
+				and car.speed_kmh < 20.0:
+			return pl
+	return {}
+
+
+func _update_place() -> void:
+	if hud == null:
+		return
+	var pl := current_place()
+	var text := ""
+	match String(pl.get("type", "")):
+		"garage":
+			text = tr("HUD_OPEN_GARAGE")
+		"workshop":
+			text = tr("HUD_REPAIR")
+		"gas":
+			text = tr("PLACE_GAS")
+	hud.set_place_action(text if _garage == null and not pause_menu.visible else "")
+
+
+func _on_place_pressed() -> void:
+	var pl := current_place()
+	match String(pl.get("type", "")):
+		"garage", "workshop":
+			_open_garage()
+		"gas":
+			car.nitro = CarController.NITRO_MAX
+			Events.toast.emit(tr("TOAST_REFUELED"))
+
+
+func _open_garage() -> void:
+	if _garage != null:
+		return
+	_garage = GarageScreen.new()
+	add_child(_garage)
+	if not online:
+		get_tree().paused = true
+	else:
+		car.controls_enabled = false
+	hud.on_paused(true)
+	_garage.closed.connect(func(changed: bool) -> void:
+		_garage = null
+		if not online:
+			get_tree().paused = false
+		hud.on_paused(false)
+		if changed:
+			_swap_car(Game.selected_car_id)
+		if online:
+			_update_controls()
+		else:
+			car.controls_enabled = true
+	)
+
+
+## Replaces the player's car (garage) at the same spot.
+func _swap_car(car_id: String) -> void:
+	var def := VehicleRegistry.get_def(car_id)
+	if def == null or car == null:
+		return
+	var xf := car.global_transform
+	var old := car
+	car = CarFactory.create(def, {"audio": true})
+	add_child(car)
+	car.reset_requested.connect(respawn)
+	car.global_transform = Transform3D(xf.basis, xf.origin + Vector3.UP * 0.5)
+	old.queue_free()
+	cam.set_target(car)
+	hud.set_car(car)
+	if sync != null:
+		sync.attach_car(car)
+		Game.net.send_car(car_id)
+	if mission_hud != null:
+		mission_hud.car = car
+	if secrets_view != null:
+		secrets_view.set_car(car)
+	Events.player_car_spawned.emit(car)
+
+
 ## Garage, workshop, gas station, parking (GDD §5.2 "гараж/мастерская как места") and
 ## secret markers. Places are flat pads next to the roads with a small building.
 func _build_places() -> void:
@@ -287,11 +374,23 @@ func _build_ui() -> void:
 	add_child(hud)
 	hud.set_car(car)
 	hud.pause_pressed.connect(toggle_pause)
+	hud.place_pressed.connect(_on_place_pressed)
 	pause_menu = PauseMenu.new()
 	pause_menu.name = "PauseMenu"
 	add_child(pause_menu)
 	pause_menu.resume_requested.connect(toggle_pause)
 	pause_menu.reset_requested.connect(_on_pause_reset)
+	pause_menu.map_requested.connect(_open_map)
+	hud.setup_minimap(map, car, cam.camera if cam != null else null)
+
+
+func _open_map() -> void:
+	var ms := MapScreen.new()
+	var others: Array = sync.remote_cars.values() if sync != null else []
+	var found: Array = Game.profile.profile.get("secrets", []) if Game.profile != null else []
+	add_child(ms)
+	ms.setup(map, car, others, found, hud.waypoint)
+	ms.view.waypoint_chosen.connect(func(p: Vector3, _l: String) -> void: hud.set_waypoint(p))
 
 
 func _on_pause_reset() -> void:
@@ -512,6 +611,9 @@ func _start_benchmark_if_needed() -> void:
 
 func _process(delta: float) -> void:
 	_stream_chunks()
+	_update_place()
+	if sync != null and hud.minimap != null:
+		hud.minimap.others = sync.remote_cars.values()
 	if not _bench_active:
 		return
 	_bench_time += delta
