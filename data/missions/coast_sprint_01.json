@@ -1,0 +1,76 @@
+{
+ "_doc": "Sprint A->B on the M1 test track (GDD §8.2): ~1.2 km (two laps minus a bit), the whole team must finish. Real 2-4 km sprints come with zone A in M4.",
+ "id": "coast_sprint_01",
+ "type": "sprint",
+ "map": "test_track",
+ "zone": "coastal",
+ "name_key": "MISSION_COAST_SPRINT_01",
+ "min_players": 1,
+ "max_players": 4,
+ "difficulty": 1,
+ "time_limit_s": 110,
+ "gold_time_s": 55,
+ "start": {
+  "road": "loop",
+  "d": 430,
+  "radius": 16
+ },
+ "checkpoints": [
+  {
+   "road": "loop",
+   "d": 550,
+   "radius": 12
+  },
+  {
+   "road": "loop",
+   "d": 670,
+   "radius": 12
+  },
+  {
+   "road": "loop",
+   "d": 790,
+   "radius": 12
+  },
+  {
+   "road": "loop",
+   "d": 910,
+   "radius": 12
+  },
+  {
+   "road": "loop",
+   "d": 1030,
+   "radius": 12
+  },
+  {
+   "road": "loop",
+   "d": 1150,
+   "radius": 12
+  },
+  {
+   "road": "loop",
+   "d": 1270,
+   "radius": 12
+  },
+  {
+   "road": "loop",
+   "d": 1390,
+   "radius": 12
+  },
+  {
+   "road": "loop",
+   "d": 1510,
+   "radius": 12
+  },
+  {
+   "road": "loop",
+   "d": 1630,
+   "radius": 12
+  }
+ ],
+ "rewards": {
+  "base_credits": 400,
+  "base_xp": 80,
+  "base_rep": 20,
+  "rep_type": "street"
+ }
+}

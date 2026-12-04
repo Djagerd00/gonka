@@ -4,11 +4,26 @@ extends RefCounted
 ## state, disconnected players kept as ghosts for 120 s, room closes 60 s after
 ## everyone left, sanity checks of incoming car states. Pure logic: no sockets,
 ## so it is unit-tested directly (tests/test_net_room.gd).
+##
+## Movement check (GDD §8.4, M3): every slot has a distance budget that refills at
+## top_speed × 1.3 and holds at most 50 m plus the refill since the last state. A lag
+## burst fits; a steady 49 m every tick does not. Respawn teleports must land on a road
+## no farther than the nearest road from the last valid position (+25 m); teleports the
+## server ordered itself (start grid, corrections) are expected at their target.
 
 ## GDD §8.4: speed above max * 1.3 or a jump above 50 m without a reason is a violation.
 const MAX_SPEED_FACTOR := 1.3
 const TELEPORT_DIST := 50.0
 const MAX_VIOLATIONS := 5
+## A TELEPORT state this close to the last valid position is a re-sync, not a respawn.
+const TELEPORT_SAME_PLACE := 6.0
+## A respawn may land this much farther away than the nearest road (car still moving, lift).
+const RESPAWN_SLACK := 25.0
+const ROAD_MARGIN := 2.5
+const ROAD_HEIGHT := 6.0
+## After a correction the client needs a round trip to obey; its states until then are
+## ignored (not counted again) for up to this long.
+const CORRECTION_GRACE_MS := 2000
 
 
 var code := ""
@@ -19,6 +34,8 @@ var slots: Array[Slot] = []
 var closed := false
 var max_players := NetProtocol.MAX_PLAYERS
 var roster_dirty := true
+## Roads of the current map (set by start()); null = unknown map, respawns are trusted.
+var roads: RoadIndex
 var _empty_since_ms := 0
 
 
@@ -35,6 +52,12 @@ class Slot:
 	var lost_at_ms := 0
 	var violations := 0
 	var top_speed_kmh := 200.0
+	var move_budget := TELEPORT_DIST
+	var resets := 0
+	## Teleport ordered by the server (start grid / correction), expected at pending_pos.
+	var pending_teleport := false
+	var pending_pos := Vector3.ZERO
+	var correction_ms := 0 # when the last correction was sent (0 = none in flight)
 
 	func connected() -> bool:
 		return peer_id != 0
@@ -148,29 +171,82 @@ func start(peer_id: int, p_map_id: String) -> bool:
 		return false
 	state = NetProtocol.RoomState.DRIVING
 	map_id = p_map_id
+	roads = RoadIndex.for_map(map_id)
 	roster_dirty = true
 	return true
 
 
-## {"accepted": bool, "correction": NetCarState or null, "kick": bool}
+## The server moves the car itself (start grid, correction): the next TELEPORT state
+## near `pos` is expected and accepted.
+func issue_teleport(slot_id: int, pos: Vector3) -> void:
+	var s := find_slot(slot_id)
+	if s != null:
+		s.pending_teleport = true
+		s.pending_pos = pos
+
+
+## {"accepted": bool, "correction": NetCarState or null, "kick": bool,
+##  "prev": Vector3 (last valid position), "reset": bool (respawn on the road)}
 func on_state(peer_id: int, st: NetCarState, now_ms: int) -> Dictionary:
 	var s := find_by_peer(peer_id)
 	if s == null or state != NetProtocol.RoomState.DRIVING:
 		return {"accepted": false}
-	if s.last_state != null and not NetCarState.seq_newer(st.seq, s.last_state.seq) and not st.has_flag(NetProtocol.Flag.TELEPORT):
+	var teleport := st.has_flag(NetProtocol.Flag.TELEPORT)
+	if s.last_state != null and not NetCarState.seq_newer(st.seq, s.last_state.seq) and not teleport:
 		return {"accepted": false}
+	if s.correction_ms > 0 and not teleport and now_ms - s.correction_ms < CORRECTION_GRACE_MS:
+		return {"accepted": false} # still on its way back to the corrected position
 	var violation := st.speed_kmh > s.top_speed_kmh * MAX_SPEED_FACTOR
-	if s.last_state != null and not st.has_flag(NetProtocol.Flag.TELEPORT):
+	var reset := false
+	if teleport:
+		var verdict := _check_teleport(s, st.position)
+		violation = violation or verdict < 0
+		reset = verdict == 1
+	elif s.last_state != null:
 		var dt := maxf(0.0, float(now_ms - s.last_state_ms) / 1000.0)
-		var allowed := TELEPORT_DIST + s.top_speed_kmh / 3.6 * MAX_SPEED_FACTOR * dt
-		if st.position.distance_to(s.last_state.position) > allowed:
+		var vmax := s.top_speed_kmh / 3.6 * MAX_SPEED_FACTOR
+		s.move_budget = minf(s.move_budget + vmax * dt, TELEPORT_DIST + vmax * dt)
+		var dist := st.position.distance_to(s.last_state.position)
+		if dist > s.move_budget:
 			violation = true
+		else:
+			s.move_budget -= dist
 	if violation:
 		s.violations += 1
+		if s.last_state != null:
+			issue_teleport(s.id, s.last_state.position) # the client is sent back there
+			s.correction_ms = maxi(now_ms, 1)
 		return {"accepted": false, "correction": s.last_state, "kick": s.violations >= MAX_VIOLATIONS}
+	var prev := s.last_state.position if s.last_state != null else st.position
+	if reset:
+		s.resets += 1
+	if teleport:
+		s.move_budget = TELEPORT_DIST
+		if not s.pending_teleport:
+			s.correction_ms = 0
 	s.last_state = st
 	s.last_state_ms = now_ms
-	return {"accepted": true}
+	return {"accepted": true, "prev": prev, "reset": reset}
+
+
+## 0 = expected (server-ordered or same place), 1 = valid respawn on the road, -1 = cheat.
+func _check_teleport(s: Slot, target: Vector3) -> int:
+	if s.pending_teleport and target.distance_to(s.pending_pos) <= TELEPORT_SAME_PLACE:
+		s.pending_teleport = false
+		return 0
+	if s.last_state == null:
+		# First state after joining: the client spawns on the road.
+		return 0 if roads == null or roads.is_on_road(target, ROAD_MARGIN, ROAD_HEIGHT) else -1
+	var last := s.last_state.position
+	if target.distance_to(last) <= TELEPORT_SAME_PLACE:
+		return 0
+	if roads == null:
+		return 1 # unknown map: trust the flag as in M2
+	if not roads.is_on_road(target, ROAD_MARGIN, ROAD_HEIGHT):
+		return -1
+	var nearest_road := float(roads.nearest(last)["distance"])
+	var flat := Vector2(target.x - last.x, target.z - last.z).length()
+	return 1 if flat <= nearest_road + RESPAWN_SLACK else -1
 
 
 ## Housekeeping. Returns the slot ids whose ghosts expired (PLAYER_LEFT events).

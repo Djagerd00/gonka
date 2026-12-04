@@ -3,7 +3,7 @@ extends Node
 ## the long-lived online objects (NetClient, ProfileClient, optional LAN NetServer),
 ## which must survive scene changes.
 
-const VERSION := "0.2.0-m2"
+const VERSION := "0.3.0-m3"
 const SCENE_MENU := "res://scenes/ui/main_menu.tscn"
 const SCENE_TEST_TRACK := "res://scenes/world/test_track.tscn"
 const SCENE_ONLINE := "res://scenes/lobby/online_menu.tscn"

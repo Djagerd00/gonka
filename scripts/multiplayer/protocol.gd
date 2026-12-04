@@ -5,15 +5,19 @@ extends RefCounted
 ## reliable for events, unreliable-ordered for car states and snapshots.
 
 enum Msg {
-	JOIN = 1, STATE = 2, LEAVE = 3, PING = 4, READY = 5, START = 6,
+	JOIN = 1, STATE = 2, LEAVE = 3, PING = 4, READY = 5, START = 6, MISSION_CMD = 7,
 	JOIN_OK = 129, JOIN_FAIL = 130, ROSTER = 131, SNAPSHOT = 132, PONG = 133, EVENT = 134, WORLD = 135, STARTED = 136,
+	MISSION = 137, MISSION_EVENT = 138, RESULTS = 139,
 }
 enum Fail { NONE = 0, BAD_VERSION = 1, BAD_TICKET = 2, ROOM_FULL = 3, NO_ROOM = 4, SERVER_FULL = 5, KICKED = 6, TIMEOUT = 7 }
-enum Event { PLAYER_LOST = 1, PLAYER_BACK = 2, PLAYER_LEFT = 3, CORRECTION = 4, ROOM_CLOSING = 5 }
+## MISSION_GRID: the server puts the car on the start grid (same handling as CORRECTION).
+enum Event { PLAYER_LOST = 1, PLAYER_BACK = 2, PLAYER_LEFT = 3, CORRECTION = 4, ROOM_CLOSING = 5, MISSION_GRID = 6 }
+## Player -> server mission commands (M3). The client never reports progress itself.
+enum MissionCmd { QUIT = 1, RETRY = 2, DISMISS = 3 }
 enum Flag { THROTTLE = 1, BRAKE = 2, NITRO = 4, DRIFT = 8, GROUNDED = 16, DAMAGE = 32, TELEPORT = 64, REVERSE = 128 }
 enum RoomState { LOBBY = 0, DRIVING = 1 }
 
-const VERSION := 1
+const VERSION := 2 # 2 = M3 missions
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 4
 const STATE_HZ := 20 # client -> server (GDD §13.2)
@@ -56,6 +60,10 @@ static func ready(is_ready: bool) -> PackedByteArray:
 
 static func start(map_id: String) -> PackedByteArray:
 	return NetWriter.new().u8(Msg.START).str8(map_id).bytes()
+
+
+static func mission_cmd(cmd: int, run_id: int) -> PackedByteArray:
+	return NetWriter.new().u8(Msg.MISSION_CMD).u8(cmd).u32(run_id).bytes()
 
 
 # --- server -> client -------------------------------------------------------
@@ -117,6 +125,45 @@ static func started(map_id: String) -> PackedByteArray:
 	return NetWriter.new().u8(Msg.STARTED).str8(map_id).bytes()
 
 
+## st: Mission.state() / MissionDirector.state(). Sent on change and every 2 s (GDD §13.2).
+static func mission_state(st: Dictionary) -> PackedByteArray:
+	var w := NetWriter.new()
+	w.u8(Msg.MISSION).u8(int(st.get("phase", 0))).str8(String(st.get("mission_id", ""))).u32(int(st.get("run_id", 0)))
+	w.u32(int(st.get("elapsed_ms", 0))).u16(clampi(int(st.get("countdown_ms", 0)), 0, 65535))
+	w.u8(1 if bool(st.get("paused", false)) else 0).u32(int(st.get("pause_left_ms", 0)))
+	w.u8(int(st.get("team_next", 0))).u16(clampi(int(st.get("paired_hold_ms", 0)), 0, 65535)).u8(int(st.get("outcome", 0)))
+	var players: Array = st.get("players", [])
+	w.u8(players.size())
+	for p: Dictionary in players:
+		w.u8(int(p["slot"])).u8(int(p.get("next", 0))).u8(int(p.get("bits", 0))).u32(int(p.get("finish_ms", 0)))
+	return w.bytes()
+
+
+static func mission_event(kind: int, slot: int, cp: int, ms: int) -> PackedByteArray:
+	return NetWriter.new().u8(Msg.MISSION_EVENT).u8(kind).u8(slot).u8(cp).u32(ms).bytes()
+
+
+## r: Mission.results. Scores and quality go as percent (u8), farm factor as percent.
+static func results(r: Dictionary) -> PackedByteArray:
+	var w := NetWriter.new()
+	w.u8(Msg.RESULTS).str8(String(r.get("mission_id", ""))).u32(int(r.get("run_id", 0))).u8(int(r.get("outcome", 0)))
+	w.u32(int(r.get("time_ms", 0))).u8(int(r.get("party", 1)))
+	var rows: Array = r.get("rows", [])
+	w.u8(rows.size())
+	for row: Dictionary in rows:
+		w.u8(int(row["slot"])).str8(String(row.get("nickname", ""))).u8(int(row.get("status", 0))).u32(int(row.get("time_ms", 0)))
+		var scores: Array = row.get("scores", [0, 0, 0, 0])
+		for i in 4:
+			w.u8(clampi(roundi(float(scores[i]) * 100.0), 0, 255))
+		w.u8(clampi(roundi(float(row.get("quality", 0.0)) * 100.0), 0, 255))
+		w.u32(int(row.get("credits", 0))).u32(int(row.get("xp", 0))).u16(clampi(int(row.get("rep", 0)), 0, 65535))
+		w.u8(clampi(roundi(float(row.get("farm", 1.0)) * 100.0), 0, 255))
+		var flags := (1 if bool(row.get("saved", false)) else 0) | (2 if bool(row.get("level_up", false)) else 0)
+		w.u8(flags).u8(int(row.get("level", 0))).u32(int(row.get("credits_total", 0)))
+		w.u32(int(row.get("xp_now", 0))).u32(int(row.get("xp_next", 0)))
+	return w.bytes()
+
+
 # --- decoding ---------------------------------------------------------------
 
 ## Parses any message into a Dictionary with "type"; returns {} for malformed packets.
@@ -143,6 +190,18 @@ static func decode(data: PackedByteArray) -> Dictionary:
 			m["ready"] = r.u8() != 0
 		Msg.START, Msg.STARTED:
 			m["map_id"] = r.str8()
+		Msg.MISSION_CMD:
+			m["cmd"] = r.u8()
+			m["run_id"] = r.u32()
+		Msg.MISSION:
+			_read_mission(r, m)
+		Msg.MISSION_EVENT:
+			m["kind"] = r.u8()
+			m["slot"] = r.u8()
+			m["cp"] = r.u8()
+			m["ms"] = r.u32()
+		Msg.RESULTS:
+			_read_results(r, m)
 		Msg.JOIN_OK:
 			m["slot"] = r.u8()
 			m["room_code"] = r.str8()
@@ -198,3 +257,55 @@ static func decode(data: PackedByteArray) -> Dictionary:
 	if not r.ok:
 		return {}
 	return m
+
+
+static func _read_mission(r: NetReader, m: Dictionary) -> void:
+	m["phase"] = r.u8()
+	m["mission_id"] = r.str8()
+	m["run_id"] = r.u32()
+	m["elapsed_ms"] = r.u32()
+	m["countdown_ms"] = r.u16()
+	m["paused"] = r.u8() != 0
+	m["pause_left_ms"] = r.u32()
+	m["team_next"] = r.u8()
+	m["paired_hold_ms"] = r.u16()
+	m["outcome"] = r.u8()
+	var n := r.u8()
+	var players: Array[Dictionary] = []
+	for _i in n:
+		players.append({"slot": r.u8(), "next": r.u8(), "bits": r.u8(), "finish_ms": r.u32()})
+	m["players"] = players
+
+
+static func _read_results(r: NetReader, m: Dictionary) -> void:
+	m["mission_id"] = r.str8()
+	m["run_id"] = r.u32()
+	m["outcome"] = r.u8()
+	m["time_ms"] = r.u32()
+	m["party"] = r.u8()
+	var n := r.u8()
+	var rows: Array[Dictionary] = []
+	for _i in n:
+		var row := {}
+		row["slot"] = r.u8()
+		row["nickname"] = r.str8()
+		row["status"] = r.u8()
+		row["time_ms"] = r.u32()
+		var scores: Array[float] = []
+		for _k in 4:
+			scores.append(float(r.u8()) / 100.0)
+		row["scores"] = scores
+		row["quality"] = float(r.u8()) / 100.0
+		row["credits"] = r.u32()
+		row["xp"] = r.u32()
+		row["rep"] = r.u16()
+		row["farm"] = float(r.u8()) / 100.0
+		var flags := r.u8()
+		row["saved"] = (flags & 1) != 0
+		row["level_up"] = (flags & 2) != 0
+		row["level"] = r.u8()
+		row["credits_total"] = r.u32()
+		row["xp_now"] = r.u32()
+		row["xp_next"] = r.u32()
+		rows.append(row)
+	m["rows"] = rows

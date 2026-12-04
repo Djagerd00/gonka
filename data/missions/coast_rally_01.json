@@ -1,0 +1,82 @@
+{
+ "_doc": "Co-op checkpoint rally on the M1 test track (GDD §8.2): 1.5 laps, every 3rd checkpoint is paired (all players within 25 m for 1.5 s). Distances are metres along road 'loop' (659 m).",
+ "id": "coast_rally_01",
+ "type": "checkpoint_rally",
+ "map": "test_track",
+ "zone": "coastal",
+ "name_key": "MISSION_COAST_RALLY_01",
+ "min_players": 2,
+ "max_players": 4,
+ "difficulty": 2,
+ "time_limit_s": 150,
+ "gold_time_s": 70,
+ "start": {
+  "road": "loop",
+  "d": 110,
+  "radius": 16
+ },
+ "checkpoints": [
+  {
+   "road": "loop",
+   "d": 210,
+   "radius": 12,
+   "paired": false
+  },
+  {
+   "road": "loop",
+   "d": 310,
+   "radius": 12,
+   "paired": false
+  },
+  {
+   "road": "loop",
+   "d": 410,
+   "radius": 12,
+   "paired": true
+  },
+  {
+   "road": "loop",
+   "d": 510,
+   "radius": 12,
+   "paired": false
+  },
+  {
+   "road": "loop",
+   "d": 610,
+   "radius": 12,
+   "paired": false
+  },
+  {
+   "road": "loop",
+   "d": 710,
+   "radius": 12,
+   "paired": true
+  },
+  {
+   "road": "loop",
+   "d": 810,
+   "radius": 12,
+   "paired": false
+  },
+  {
+   "road": "loop",
+   "d": 910,
+   "radius": 12,
+   "paired": false
+  },
+  {
+   "road": "loop",
+   "d": 1010,
+   "radius": 12,
+   "paired": true
+  }
+ ],
+ "paired_radius": 25,
+ "paired_hold_s": 1.5,
+ "rewards": {
+  "base_credits": 600,
+  "base_xp": 120,
+  "base_rep": 30,
+  "rep_type": "rally"
+ }
+}

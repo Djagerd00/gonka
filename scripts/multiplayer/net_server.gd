@@ -4,13 +4,21 @@ extends Node
 ## with the lobby, heartbeats, 20 Hz snapshots, reconnects. Used by the dedicated
 ## server (server/game/server_main.gd), by the "host on this phone" LAN mode and by
 ## the in-process integration test. No UI and no assets here.
+##
+## M3: every driving room has a MissionDirector (missions, checkpoints); rewards are
+## computed here and saved through the lobby (/internal/apply_reward, idempotent by
+## nonce). Without a lobby (Wi-Fi / direct IP) results are shown but not saved.
+## The server clock is the sum of frame deltas: real time on a server, simulated time
+## in headless tests (--fixed-fps), so bots and anti-cheat checks agree.
 
 signal room_closed(code: String)
 
 const SNAPSHOT_INTERVAL := 1.0 / float(NetProtocol.SNAPSHOT_HZ)
 const HEARTBEAT_INTERVAL := 10.0 # GDD §13.1
 const WORLD_INTERVAL := 5.0 # GDD §13.2
+const MISSION_RESEND_MS := 2000 # GDD §13.2: mission state on change + every 2 s
 const MAX_ROOMS := 8
+const REWARD_TIMEOUT_S := 4.0
 const DAY_LENGTH_S := 1200.0 # GDD §5.3: 24 game hours = 20 real minutes
 
 var port := NetProtocol.DEFAULT_PORT
@@ -23,6 +31,9 @@ var public_host := "127.0.0.1"
 ## Accept JOIN without a ticket (direct IP / LAN). Always true without a lobby.
 var allow_direct := true
 var rooms := {} # code -> NetRoom
+var directors := {} # code -> MissionDirector (rooms that are driving)
+## Anti-farm memory when there is no lobby to remember it.
+var farm := Rewards.FarmTracker.new()
 
 var _peer: ENetMultiplayerPeer
 var _peer_room := {} # peer_id -> room code
@@ -31,7 +42,8 @@ var _verifying := {} # peer_id -> true while the lobby checks the ticket
 var _snap_acc := 0.0
 var _hb_acc := 0.0
 var _world_acc := 0.0
-var _started_ms := 0
+var _clock_ms := 0.0
+var _mission_sent_ms := {} # room code -> server ms of the last mission state
 
 
 func start_server(p_port: int, max_clients: int = 64) -> Error:
@@ -42,7 +54,7 @@ func start_server(p_port: int, max_clients: int = 64) -> Error:
 		_peer = null
 		return err
 	port = p_port
-	_started_ms = Time.get_ticks_msec()
+	_clock_ms = 0.0
 	_peer.peer_connected.connect(_on_peer_connected)
 	_peer.peer_disconnected.connect(_on_peer_disconnected)
 	if lobby_url == "":
@@ -56,6 +68,8 @@ func stop() -> void:
 		_peer.close()
 		_peer = null
 	rooms.clear()
+	directors.clear()
+	_mission_sent_ms.clear()
 	_peer_room.clear()
 	_connected_at.clear()
 	_verifying.clear()
@@ -66,12 +80,13 @@ func is_running() -> bool:
 
 
 func server_ms() -> int:
-	return Time.get_ticks_msec() - _started_ms + 1
+	return int(_clock_ms) + 1
 
 
 func _process(delta: float) -> void:
 	if _peer == null:
 		return
+	_clock_ms += delta * 1000.0
 	_peer.poll()
 	while _peer != null and _peer.get_available_packet_count() > 0:
 		var from := _peer.get_packet_peer()
@@ -81,6 +96,7 @@ func _process(delta: float) -> void:
 		return
 	var now := server_ms()
 	_tick_rooms(now)
+	_tick_missions(now)
 	_kick_silent_peers(now)
 	_snap_acc += delta
 	if _snap_acc >= SNAPSHOT_INTERVAL:
@@ -152,7 +168,14 @@ func _handle(from: int, pkt: PackedByteArray) -> void:
 		NetProtocol.Msg.START:
 			if room.start(from, String(m["map_id"])):
 				Log.info("net", "room %s: drive started on %s" % [room.code, room.map_id])
+				directors[room.code] = MissionDirector.new(room, room.map_id)
 				_broadcast(room, NetProtocol.started(room.map_id), true)
+		NetProtocol.Msg.MISSION_CMD:
+			var dir: MissionDirector = directors.get(room.code)
+			var slot := room.find_by_peer(from)
+			if dir != null and slot != null:
+				dir.on_command(slot.id, int(m["cmd"]), int(m["run_id"]))
+				_flush_mission(room, dir, server_ms())
 		NetProtocol.Msg.LEAVE:
 			var slot := room.leave(from)
 			_peer_room.erase(from)
@@ -213,6 +236,12 @@ func _admit(peer_id: int, identity: String, nickname: String, car_id: String, co
 	_send(peer_id, NetProtocol.join_ok(slot.id, code, server_ms(), room.state, resume, slot.last_state if resume else null), true)
 	if room.state == NetProtocol.RoomState.DRIVING:
 		_send(peer_id, NetProtocol.started(room.map_id), true)
+		var dir: MissionDirector = directors.get(code)
+		if dir != null:
+			# Back into a running mission (GDD §16.10): current state, results if shown.
+			_send(peer_id, NetProtocol.mission_state(dir.state()), true)
+			if dir.run != null and dir.run.phase == Mission.Phase.RESULTS:
+				_send(peer_id, NetProtocol.results(dir.run.results), true)
 	if resume:
 		_broadcast(room, NetProtocol.event(NetProtocol.Event.PLAYER_BACK, slot.id), true)
 	Log.info("net", "room %s: %s %s slot %d (peer %d)" % [code, nick, "resumed" if resume else "joined", slot.id, peer_id])
@@ -222,6 +251,10 @@ func _admit(peer_id: int, identity: String, nickname: String, car_id: String, co
 func _on_state(room: NetRoom, from: int, st: NetCarState) -> void:
 	var res := room.on_state(from, st, server_ms())
 	if bool(res.get("accepted", false)):
+		var dir: MissionDirector = directors.get(room.code)
+		var slot := room.find_by_peer(from)
+		if dir != null and slot != null:
+			dir.on_state(slot.id, res["prev"], st, bool(res["reset"]))
 		return
 	var correction: NetCarState = res.get("correction")
 	if correction != null:
@@ -273,6 +306,8 @@ func _tick_rooms(now: int) -> void:
 		_flush_roster(room)
 		if room.closed:
 			rooms.erase(code)
+			directors.erase(code)
+			_mission_sent_ms.erase(code)
 			Log.info("net", "room %s closed (empty for %d s)" % [code, NetProtocol.EMPTY_ROOM_CLOSE_MS / 1000])
 			room_closed.emit(code)
 
@@ -318,6 +353,124 @@ func _send(peer_id: int, bytes: PackedByteArray, reliable: bool) -> void:
 	_peer.transfer_mode = (MultiplayerPeer.TRANSFER_MODE_RELIABLE if reliable
 		else MultiplayerPeer.TRANSFER_MODE_UNRELIABLE_ORDERED)
 	_peer.put_packet(bytes)
+
+
+# --- missions ----------------------------------------------------------------
+
+func _tick_missions(now: int) -> void:
+	for code: String in directors.keys():
+		var room: NetRoom = rooms.get(code)
+		if room == null:
+			directors.erase(code)
+			continue
+		var dir: MissionDirector = directors[code]
+		dir.tick(now)
+		_flush_mission(room, dir, now)
+
+
+## Sends what the director produced: grid teleports, events, state, results; starts
+## reward jobs.
+func _flush_mission(room: NetRoom, dir: MissionDirector, now: int) -> void:
+	for t: Dictionary in dir.teleports:
+		var slot := room.find_slot(int(t["slot"]))
+		if slot == null:
+			continue
+		var st := NetCarState.new()
+		st.set_from_transform(t["xf"])
+		room.issue_teleport(slot.id, st.position)
+		_send(slot.peer_id, NetProtocol.event(NetProtocol.Event.MISSION_GRID, slot.id, st), true)
+	dir.teleports.clear()
+	for e: Dictionary in dir.events:
+		_broadcast(room, NetProtocol.mission_event(int(e["kind"]), int(e["slot"]), int(e["cp"]), int(e["ms"])), true)
+	dir.events.clear()
+	var last := int(_mission_sent_ms.get(room.code, -MISSION_RESEND_MS))
+	if dir.is_dirty() or now - last >= MISSION_RESEND_MS:
+		dir.clear_dirty()
+		_mission_sent_ms[room.code] = now
+		_broadcast(room, NetProtocol.mission_state(dir.state()), true)
+	if not dir.results.is_empty():
+		_broadcast(room, NetProtocol.results(dir.results), true)
+		Log.info("missions", "room %s: results of %s sent (outcome %d)" % [
+			room.code, String(dir.results.get("mission_id", "")), int(dir.results.get("outcome", 0))])
+		dir.results = {}
+	for job: Dictionary in dir.reward_jobs:
+		_start_reward(room.code, job)
+	dir.reward_jobs.clear()
+
+
+## Saves one player's reward: through the lobby for lobby profiles, otherwise in memory
+## (Wi-Fi / direct IP: anti-farm applies, nothing is saved).
+func _start_reward(code: String, job: Dictionary) -> void:
+	var profile_id := String(job.get("profile_id", ""))
+	if lobby_url == "" or profile_id == "":
+		_reward_local(code, job)
+		return
+	var rep := {}
+	if int(job["rep"]) > 0:
+		rep[String(job["rep_type"])] = int(job["rep"])
+	if int(job["coop_rep"]) > 0:
+		rep["cooperation"] = int(job["coop_rep"])
+	var body := {
+		"profile_id": profile_id, "mission_id": job["mission_id"], "nonce": job["nonce"],
+		"credits": job["credits"], "xp": job["xp"], "rep": rep, "party_id": job["party_id"],
+		"completed": job["completed"], "time_ms": job["time_ms"], "km": job["km"],
+	}
+	_post_reward(code, job, body, 1)
+
+
+func _post_reward(code: String, job: Dictionary, body: Dictionary, attempts_left: int) -> void:
+	var req := HTTPRequest.new()
+	req.timeout = REWARD_TIMEOUT_S
+	add_child(req)
+	req.request_completed.connect(func(result: int, http: int, _h: PackedStringArray, raw: PackedByteArray) -> void:
+		req.queue_free()
+		var data: Variant = JSON.parse_string(raw.get_string_from_utf8()) if result == HTTPRequest.RESULT_SUCCESS else null
+		if http == 200 and data is Dictionary:
+			_reward_finished(code, String(job["nonce"]), _lobby_result(data, job))
+		elif attempts_left > 0 and (result != HTTPRequest.RESULT_SUCCESS or http >= 500):
+			# Same nonce: the lobby never pays twice (GDD appendix B).
+			_post_reward(code, job, body, attempts_left - 1)
+		else:
+			Log.warn("missions", "reward for %s not saved (http %d, result %d)" % [String(job["identity"]), http, result])
+			_reward_finished(code, String(job["nonce"]), {"saved": false})
+	)
+	var headers := PackedStringArray(["Content-Type: application/json", "X-Server-Secret: " + server_secret])
+	if req.request(lobby_url.trim_suffix("/") + "/internal/apply_reward", headers, HTTPClient.METHOD_POST,
+			JSON.stringify(body)) != OK:
+		req.queue_free()
+		_reward_finished(code, String(job["nonce"]), {"saved": false})
+
+
+static func _lobby_result(d: Dictionary, job: Dictionary) -> Dictionary:
+	var applied: Dictionary = d.get("applied", {})
+	var profile: Dictionary = d.get("profile", {})
+	var rep: Dictionary = applied.get("rep", {})
+	return {
+		"saved": true, "credits": int(applied.get("credits", 0)), "xp": int(applied.get("xp", 0)),
+		"rep": int(rep.get(String(job["rep_type"]), 0)), "farm": float(d.get("farm_factor", 1.0)),
+		"level": int(profile.get("level", 0)), "xp_now": int(profile.get("xp", 0)),
+		"xp_next": int(profile.get("xp_next", 0)), "credits_total": int(profile.get("credits", 0)),
+		"level_up": bool(d.get("level_up", false)),
+	}
+
+
+func _reward_local(code: String, job: Dictionary) -> void:
+	var now_s := float(server_ms()) / 1000.0
+	var identity := String(job["identity"])
+	var mission_id := String(job["mission_id"])
+	var factor := Rewards.farm_factor(farm.count(identity, mission_id, now_s))
+	if bool(job["completed"]):
+		farm.record(identity, mission_id, now_s)
+	var r := Rewards.apply_factor(job, factor)
+	_reward_finished(code, String(job["nonce"]), {
+		"saved": false, "credits": int(r["credits"]), "xp": int(r["xp"]), "rep": int(r["rep"]), "farm": factor,
+	})
+
+
+func _reward_finished(code: String, nonce: String, result: Dictionary) -> void:
+	var dir: MissionDirector = directors.get(code)
+	if dir != null:
+		dir.reward_done(nonce, result)
 
 
 # --- lobby (HTTP) ------------------------------------------------------------
