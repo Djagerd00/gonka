@@ -54,10 +54,8 @@ jobs:
       - run: python -m pytest -q tools/sim || [ $? -eq 5 ]
 
   gdlint:
-    name: gdlint (advisory)
+    name: gdlint
     runs-on: ubuntu-24.04
-    # Advisory until the first green run on real code; see docs/DECISIONS.md.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
