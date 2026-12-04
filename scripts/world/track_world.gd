@@ -4,10 +4,10 @@ extends Node3D
 ## HUD and engine sound, applies the quality profile (2 s benchmark on first run).
 ## Online (M2/M3) it also shows the other cars and the missions.
 
-@export_file("*.json") var map_path := "res://data/maps/test_track.json"
-
 ## Chunks closer than this to the spawn are built before the world shows (metres).
 const STREAM_NOW := 300.0
+
+@export_file("*.json") var map_path := "res://data/maps/test_track.json"
 
 var map: Dictionary = {}
 var roads: Array = [] # Array of RoadBuilder.Road
