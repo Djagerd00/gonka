@@ -1,0 +1,22 @@
+# Godot
+.godot/
+*.translation
+export_credentials.cfg
+
+# Builds
+/build/
+*.apk
+*.aab
+*.pck
+
+# Python
+__pycache__/
+.venv/
+.pytest_cache/
+*.pyc
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

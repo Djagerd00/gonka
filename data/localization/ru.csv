@@ -1,0 +1,57 @@
+keys,ru
+APP_TITLE,ROAD BUDDIES
+APP_SUBTITLE,Покатушки с друзьями
+MENU_FREE_DRIVE,Свободная езда
+MENU_SETTINGS,Настройки
+MENU_QUIT,Выход
+MENU_VERSION,Версия %s
+MENU_MILESTONE_NOTE,"Сборка M1: оффлайн-вождение на тестовой трассе. Онлайн, гараж и задания появятся в следующих этапах."
+LOADING,Загрузка…
+LOADING_TERRAIN,Строим берег…
+HINT_CONTROLS,"Руль — кнопки слева, газ и тормоз — справа. Проведите пальцем по экрану, чтобы осмотреться."
+HUD_KMH,км/ч
+HUD_GEAR_R,R
+HUD_PAUSE,II
+CTRL_GAS,ГАЗ
+CTRL_BRAKE,ТОРМОЗ
+CTRL_NITRO,НИТРО
+CTRL_HANDBRAKE,РУЧНИК
+PAUSE_TITLE,Пауза
+PAUSE_RESUME,Продолжить
+PAUSE_RESET_CAR,Вернуть на дорогу
+PAUSE_SETTINGS,Настройки
+PAUSE_MAIN_MENU,Главное меню
+SET_TITLE,Настройки
+SET_CLOSE,Закрыть
+SET_DO,Сделать
+SET_GRAPHICS,Графика
+SET_QUALITY,Качество
+SET_QUALITY_AUTO,Авто (тест 2 с)
+SET_QUALITY_LOW,Низкое
+SET_QUALITY_MEDIUM,Среднее
+SET_QUALITY_HIGH,Высокое
+SET_SHOW_FPS,Показывать FPS
+SET_CONTROLS,Управление
+SET_SCHEME,Схема управления
+SET_SCHEME_BUTTONS,Кнопки
+SET_SCHEME_TILT,Наклон
+SET_SCHEME_STICK,Виртуальный стик
+SET_BUTTON_SCALE,Размер кнопок
+SET_STEER_SPEED,Скорость руля
+SET_AUTO_GAS,Автогаз
+SET_TILT_INVERT,Инвертировать наклон
+SET_TILT_CALIBRATE,Калибровать наклон (держите телефон ровно)
+SET_SOUND,Звук
+SET_MASTER_VOLUME,Общая громкость
+SET_SFX_VOLUME,Эффекты и мотор
+SET_LANGUAGE,Язык
+LANG_RU,Русский
+LANG_EN,English
+TOAST_CAR_RESET,Машина снова на дороге
+TOAST_TILT_CALIBRATED,Наклон откалиброван
+BENCH_RUNNING,Подбираем качество графики…
+BENCH_RESULT,Качество графики: %s
+DBG_STATS,FPS %.0f · %.1f мс · DC %d · %dk tri · %s
+DBG_CAR,%.0f км/ч · %.0f об/мин · снос %.0f° · колёс на земле %d
+CAR_PICO_CITY,Pico City
+CAT_STREET,Городские

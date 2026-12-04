@@ -1,0 +1,37 @@
+name: build-server
+
+on:
+  push:
+    branches: [main, "m*"]
+  workflow_dispatch:
+
+jobs:
+  docker:
+    name: Game server Docker image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -f server/game/Dockerfile -t road-buddies-server:${{ github.sha }} .
+
+      - name: Smoke run (server must open UDP 7777)
+        run: |
+          docker run -d --name rb-server road-buddies-server:${{ github.sha }}
+          for i in $(seq 1 30); do
+            if docker logs rb-server 2>&1 | grep -q "listening on UDP 7777"; then
+              echo "server up"; docker logs rb-server | tail -n 20; docker rm -f rb-server; exit 0
+            fi
+            sleep 1
+          done
+          docker logs rb-server; docker rm -f rb-server; exit 1
+
+      - name: Save image
+        run: docker save road-buddies-server:${{ github.sha }} | gzip > road-buddies-server.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: road-buddies-server-image
+          path: road-buddies-server.tar.gz
+          retention-days: 14

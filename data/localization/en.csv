@@ -1,0 +1,57 @@
+keys,en
+APP_TITLE,ROAD BUDDIES
+APP_SUBTITLE,Road trips with friends
+MENU_FREE_DRIVE,Free drive
+MENU_SETTINGS,Settings
+MENU_QUIT,Quit
+MENU_VERSION,Version %s
+MENU_MILESTONE_NOTE,"Build M1: offline driving on the test track. Online, garage and missions arrive in later milestones."
+LOADING,Loading…
+LOADING_TERRAIN,Building the coast…
+HINT_CONTROLS,"Steer with the left buttons, gas and brake on the right. Drag on the screen to look around."
+HUD_KMH,km/h
+HUD_GEAR_R,R
+HUD_PAUSE,II
+CTRL_GAS,GAS
+CTRL_BRAKE,BRAKE
+CTRL_NITRO,NITRO
+CTRL_HANDBRAKE,HANDBRAKE
+PAUSE_TITLE,Paused
+PAUSE_RESUME,Resume
+PAUSE_RESET_CAR,Back on the road
+PAUSE_SETTINGS,Settings
+PAUSE_MAIN_MENU,Main menu
+SET_TITLE,Settings
+SET_CLOSE,Close
+SET_DO,Do it
+SET_GRAPHICS,Graphics
+SET_QUALITY,Quality
+SET_QUALITY_AUTO,Auto (2 s test)
+SET_QUALITY_LOW,Low
+SET_QUALITY_MEDIUM,Medium
+SET_QUALITY_HIGH,High
+SET_SHOW_FPS,Show FPS
+SET_CONTROLS,Controls
+SET_SCHEME,Control scheme
+SET_SCHEME_BUTTONS,Buttons
+SET_SCHEME_TILT,Tilt
+SET_SCHEME_STICK,Virtual stick
+SET_BUTTON_SCALE,Button size
+SET_STEER_SPEED,Steering speed
+SET_AUTO_GAS,Auto gas
+SET_TILT_INVERT,Invert tilt
+SET_TILT_CALIBRATE,Calibrate tilt (hold the phone level)
+SET_SOUND,Sound
+SET_MASTER_VOLUME,Master volume
+SET_SFX_VOLUME,Effects and engine
+SET_LANGUAGE,Language
+LANG_RU,Русский
+LANG_EN,English
+TOAST_CAR_RESET,Back on the road
+TOAST_TILT_CALIBRATED,Tilt calibrated
+BENCH_RUNNING,Picking graphics quality…
+BENCH_RESULT,Graphics quality: %s
+DBG_STATS,FPS %.0f · %.1f ms · DC %d · %dk tri · %s
+DBG_CAR,%.0f km/h · %.0f rpm · slip %.0f° · wheels down %d
+CAR_PICO_CITY,Pico City
+CAT_STREET,Street

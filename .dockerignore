@@ -1,0 +1,6 @@
+.git
+.godot
+build
+**/__pycache__
+server/lobby
+docs
