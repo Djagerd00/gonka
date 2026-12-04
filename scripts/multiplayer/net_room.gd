@@ -85,7 +85,7 @@ func connected_peers() -> Array[int]:
 
 ## {"ok": bool, "fail": NetProtocol.Fail, "slot": Slot, "resume": bool, "replaced_peer": int}
 func join(identity: String, peer_id: int, nickname: String, car_id: String, color: Color,
-		top_speed_kmh: float, now_ms: int) -> Dictionary:
+		top_speed_kmh: float, _now_ms: int) -> Dictionary:
 	var s := find_by_identity(identity)
 	if s != null:
 		# Same player again: reconnect into the kept slot (GDD §13.5) or replace a stale connection.

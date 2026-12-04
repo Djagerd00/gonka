@@ -158,7 +158,7 @@ func _handle(from: int, pkt: PackedByteArray) -> void:
 			_peer_room.erase(from)
 			if slot != null:
 				_broadcast(room, NetProtocol.event(NetProtocol.Event.PLAYER_LEFT, slot.id), true)
-			_peer.disconnect_peer(from)
+			_disconnect_gracefully(from)
 	_flush_roster(room)
 
 
@@ -207,7 +207,7 @@ func _admit(peer_id: int, identity: String, nickname: String, car_id: String, co
 	var replaced: int = res["replaced_peer"]
 	if replaced != 0:
 		_peer_room.erase(replaced)
-		_peer.disconnect_peer(replaced)
+		_disconnect_gracefully(replaced)
 	_peer_room[peer_id] = code
 	var resume: bool = res["resume"]
 	_send(peer_id, NetProtocol.join_ok(slot.id, code, server_ms(), room.state, resume, slot.last_state if resume else null), true)
@@ -241,8 +241,19 @@ func _fail(peer_id: int, reason: int) -> void:
 		room.leave(peer_id)
 		_peer_room.erase(peer_id)
 		_flush_roster(room)
-	if _peer != null:
-		_peer.disconnect_peer(peer_id) # graceful: queued packets are sent first
+	_disconnect_gracefully(peer_id)
+
+
+## ENet's plain disconnect drops queued packets (the JOIN_FAIL reason would be lost);
+## disconnect_later sends everything queued first.
+func _disconnect_gracefully(peer_id: int) -> void:
+	if _peer == null:
+		return
+	var p := _peer.get_peer(peer_id)
+	if p != null and p.get_state() == ENetPacketPeer.STATE_CONNECTED:
+		p.peer_disconnect_later()
+	elif p != null:
+		_peer.disconnect_peer(peer_id)
 
 
 # --- rooms -------------------------------------------------------------------
@@ -299,6 +310,9 @@ func _broadcast(room: NetRoom, bytes: PackedByteArray, reliable: bool) -> void:
 func _send(peer_id: int, bytes: PackedByteArray, reliable: bool) -> void:
 	if _peer == null or peer_id == 0:
 		return
+	var p := _peer.get_peer(peer_id)
+	if p == null or p.get_state() != ENetPacketPeer.STATE_CONNECTED:
+		return # disconnecting: ENet would complain "max channels: 0"
 	_peer.set_target_peer(peer_id)
 	_peer.transfer_channel = 0
 	_peer.transfer_mode = (MultiplayerPeer.TRANSFER_MODE_RELIABLE if reliable

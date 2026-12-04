@@ -1,0 +1,51 @@
+# Road Buddies on one VPS: lobby (HTTP 8080 or HTTPS via Caddy) + game server (UDP 7777).
+#   cp .env.example .env   # set RB_SERVER_SECRET and RB_PUBLIC_HOST
+#   docker compose up -d --build                  # lobby on http://<host>:8080
+#   docker compose --profile https up -d --build  # + Caddy with automatic HTTPS for RB_LOBBY_DOMAIN
+services:
+  lobby:
+    build: ../server/lobby
+    environment:
+      RB_SERVER_SECRET: ${RB_SERVER_SECRET:?set RB_SERVER_SECRET in .env}
+      RB_GAME_HOST: ${RB_PUBLIC_HOST:?set RB_PUBLIC_HOST in .env}
+      RB_GAME_PORT: "7777"
+      RB_DB_PATH: /data/lobby.sqlite3
+    volumes:
+      - lobby-data:/data
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+
+  game:
+    build:
+      context: ..
+      dockerfile: server/game/Dockerfile
+    environment:
+      RB_LOBBY_URL: http://lobby:8080
+      RB_SERVER_SECRET: ${RB_SERVER_SECRET}
+      RB_PUBLIC_HOST: ${RB_PUBLIC_HOST}
+      RB_SERVER_ID: game-1
+    ports:
+      - "7777:7777/udp"
+    depends_on:
+      - lobby
+    restart: unless-stopped
+
+  caddy:
+    profiles: ["https"]
+    image: caddy:2
+    environment:
+      RB_LOBBY_DOMAIN: ${RB_LOBBY_DOMAIN:-}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      - lobby
+    restart: unless-stopped
+
+volumes:
+  lobby-data:
+  caddy-data:

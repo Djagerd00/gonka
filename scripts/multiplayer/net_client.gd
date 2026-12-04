@@ -48,6 +48,8 @@ var _next_retry_ms := 0
 var _ping_at_ms := 0
 var _seq := 0
 var _server_dropped := false # set inside ENet poll, handled after it (never close a peer mid-poll)
+var _closing: Array[ENetMultiplayerPeer] = [] # peers finishing a graceful leave
+var _closing_until: Array[int] = []
 
 
 func connect_to(p_host: String, p_port: int, p_params: Dictionary) -> Error:
@@ -68,11 +70,19 @@ func connect_to(p_host: String, p_port: int, p_params: Dictionary) -> Error:
 	return err
 
 
-## Leave the room on purpose (the server frees the slot at once).
+## Leave the room on purpose (the server frees the slot at once). The LEAVE packet is
+## delivered before the disconnect (ENet disconnect_later); the old peer is polled a bit longer.
 func leave() -> void:
 	if _peer != null and status == Status.IN_ROOM:
 		_send(NetProtocol.leave(), true)
-		_peer.poll()
+		var p := _peer.get_peer(MultiplayerPeer.TARGET_PEER_SERVER)
+		if p != null:
+			p.peer_disconnect_later()
+			_closing.append(_peer)
+			_closing_until.append(now_ms() + 1500)
+			_peer.peer_connected.disconnect(_on_connected)
+			_peer.peer_disconnected.disconnect(_on_disconnected)
+			_peer = null
 	close()
 
 
@@ -130,6 +140,7 @@ func player(slot_id: int) -> Dictionary:
 
 
 func _process(_delta: float) -> void:
+	_poll_closing()
 	if _peer == null:
 		_tick_reconnect()
 		return
@@ -150,6 +161,20 @@ func _process(_delta: float) -> void:
 	elif status == Status.IN_ROOM and now >= _ping_at_ms:
 		_ping_at_ms = now + PING_INTERVAL_MS
 		_send(NetProtocol.ping(now), false)
+
+
+func _poll_closing() -> void:
+	var i := _closing.size() - 1
+	while i >= 0:
+		var p := _closing[i]
+		p.poll()
+		while p.get_available_packet_count() > 0:
+			p.get_packet()
+		if p.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED or now_ms() > _closing_until[i]:
+			p.close()
+			_closing.remove_at(i)
+			_closing_until.remove_at(i)
+		i -= 1
 
 
 func _open() -> Error:
