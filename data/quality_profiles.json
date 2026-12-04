@@ -1,0 +1,6 @@
+{
+  "_doc": "GDD §3 quality profiles. view_distance in metres. fps = Engine.max_fps. Physics stays 60 Hz (see DECISIONS.md).",
+  "low":    {"fps": 30, "shadows": false, "shadow_splits": 0, "shadow_distance": 0,   "view_distance": 150, "render_scale": 0.75, "msaa": 0, "props_density": 0.4, "max_npc": 6},
+  "medium": {"fps": 30, "shadows": true,  "shadow_splits": 1, "shadow_distance": 60,  "view_distance": 250, "render_scale": 0.9,  "msaa": 0, "props_density": 0.7, "max_npc": 12},
+  "high":   {"fps": 60, "shadows": true,  "shadow_splits": 2, "shadow_distance": 110, "view_distance": 400, "render_scale": 1.0,  "msaa": 2, "props_density": 1.0, "max_npc": 12}
+}

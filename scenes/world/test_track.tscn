@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/track_world.gd" id="1_world"]
+
+[node name="TestTrack" type="Node3D"]
+script = ExtResource("1_world")
+map_path = "res://data/maps/test_track.json"

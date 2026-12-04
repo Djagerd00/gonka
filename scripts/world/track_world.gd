@@ -1,0 +1,342 @@
+extends Node3D
+## Offline drive world (M1): builds a map from data/maps/<id>.json — sky, sea,
+## terrain chunks, roads, houses, props — spawns the player's car with camera,
+## HUD and engine sound, applies the quality profile (2 s benchmark on first run).
+
+@export_file("*.json") var map_path := "res://data/maps/test_track.json"
+
+var map: Dictionary = {}
+var roads: Array = [] # Array of RoadBuilder.Road
+var heightfield: TerrainBuilder.Heightfield
+var car: CarController
+var cam: ChaseCamera
+var hud: Hud
+var pause_menu: PauseMenu
+var sun: DirectionalLight3D
+var env: Environment
+
+var _chunks: Array[MeshInstance3D] = []
+var _props: Array[MultiMeshInstance3D] = []
+var _loading: CanvasLayer
+var _loading_label: Label
+var _bench_active := false
+var _bench_time := 0.0
+var _bench_frames := 0
+var _quality := "medium"
+
+
+func _ready() -> void:
+	_show_loading()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var t0 := Time.get_ticks_msec()
+	map = _load_map(map_path)
+	if map.is_empty():
+		Log.error("world", "map %s failed to load, back to menu" % map_path)
+		Game.goto_menu()
+		return
+	_build_environment()
+	_build_roads()
+	_set_loading_text(tr("LOADING_TERRAIN"))
+	await get_tree().process_frame
+	_build_terrain()
+	_build_buildings()
+	_build_props()
+	_spawn_player()
+	_build_ui()
+	_apply_settings()
+	Settings.changed.connect(_on_setting_changed)
+	Events.back_requested.connect(_on_back)
+	Log.info("world", "%s built in %d ms" % [String(map.get("id", "?")), Time.get_ticks_msec() - t0])
+	_hide_loading()
+	_start_benchmark_if_needed()
+
+
+# --- building -------------------------------------------------------------
+
+static func _load_map(path: String) -> Dictionary:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if parsed is Dictionary:
+		return parsed
+	return {}
+
+
+func _build_environment() -> void:
+	var zone := String(map.get("zone", "coastal"))
+	var parts := ZoneEnvironment.build(zone)
+	var we: WorldEnvironment = parts["environment"]
+	sun = parts["sun"]
+	env = parts["env"]
+	add_child(we)
+	add_child(sun)
+	var tp: Dictionary = map.get("terrain", {})
+	var origin: Array = tp.get("origin", [-256, -256])
+	var size: Array = tp.get("size", [512, 512])
+	var center := Vector3(float(origin[0]) + float(size[0]) * 0.5, float(tp.get("sea_level", -2.0)),
+		float(origin[1]) + float(size[1]) * 0.5)
+	add_child(ZoneEnvironment.sea(center, 4000.0))
+
+
+func _build_roads() -> void:
+	var road_specs: Array = map.get("roads", [])
+	for spec in road_specs:
+		var road := RoadBuilder.build(spec)
+		roads.append(road)
+		add_child(road.node)
+
+
+func _build_terrain() -> void:
+	var result := TerrainBuilder.build(map.get("terrain", {}), roads)
+	var node: Node3D = result["node"]
+	heightfield = result["heightfield"]
+	_chunks.assign(result["chunks"])
+	add_child(node)
+
+
+func _build_buildings() -> void:
+	var list: Array = map.get("buildings", [])
+	var i := 0
+	for b in list:
+		var pos: Array = b.get("pos", [0, 0])
+		var sz: Array = b.get("size", [6, 4, 6])
+		var x := float(pos[0])
+		var z := float(pos[1])
+		var wall := PropMeshGen.WALL_COLORS[i % PropMeshGen.WALL_COLORS.size()]
+		var house := PropMeshGen.house(Vector3(float(sz[0]), float(sz[1]), float(sz[2])), wall, float(b.get("yaw", 0.0)))
+		house.name = "House_%d" % i
+		house.position = Vector3(x, heightfield.get_height(x, z) - 0.2, z)
+		add_child(house)
+		i += 1
+
+
+func _build_props() -> void:
+	var cfg: Dictionary = map.get("props", {})
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(cfg.get("seed", 1))
+	var min_road := float(cfg.get("min_road_distance", 9.0))
+	var tp: Dictionary = map.get("terrain", {})
+	var sea_level := float(tp.get("sea_level", -2.0))
+	var origin: Array = tp.get("origin", [-256, -256])
+	var size: Array = tp.get("size", [512, 512])
+	var x0 := float(origin[0]) + 8.0
+	var z0 := float(origin[1]) + 8.0
+	var x1 := float(origin[0]) + float(size[0]) - 8.0
+	var z1 := float(origin[1]) + float(size[1]) - 8.0
+
+	var palms: Array[Transform3D] = []
+	var bushes: Array[Transform3D] = []
+	var rocks: Array[Transform3D] = []
+	var bush_tints := PackedColorArray()
+	var want_palms := int(cfg.get("palms", 100))
+	var want_bushes := int(cfg.get("bushes", 200))
+	var want_rocks := int(cfg.get("rocks", 50))
+	var tries := 0
+	while (palms.size() < want_palms or bushes.size() < want_bushes or rocks.size() < want_rocks) and tries < 20000:
+		tries += 1
+		var x := rng.randf_range(x0, x1)
+		var z := rng.randf_range(z0, z1)
+		if heightfield.get_road_distance(x, z) < min_road:
+			continue
+		var h := heightfield.get_height(x, z)
+		if h < sea_level + 0.4:
+			continue
+		var yaw := rng.randf_range(0.0, TAU)
+		var s := rng.randf_range(0.8, 1.3)
+		var xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(s, s, s)), Vector3(x, h - 0.1, z))
+		var near_coast := h < sea_level + 7.0
+		if near_coast and palms.size() < want_palms and rng.randf() < 0.7:
+			palms.append(xf)
+		elif h > 12.0 and rocks.size() < want_rocks:
+			rocks.append(xf)
+		elif bushes.size() < want_bushes:
+			bushes.append(xf)
+			bush_tints.append(Color(1, 1, 1).darkened(rng.randf_range(0.0, 0.2)))
+		elif rocks.size() < want_rocks:
+			rocks.append(xf)
+	for mmi in [PropMeshGen.multimesh(PropMeshGen.palm(), palms),
+			PropMeshGen.multimesh(PropMeshGen.bush(), bushes, bush_tints),
+			PropMeshGen.multimesh(PropMeshGen.rock(), rocks)]:
+		var m: MultiMeshInstance3D = mmi
+		add_child(m)
+		_props.append(m)
+
+
+func _spawn_player() -> void:
+	var def := VehicleRegistry.get_def(Game.selected_car_id)
+	if def == null:
+		var all := VehicleRegistry.all()
+		if all.is_empty():
+			Log.error("world", "no vehicles in resources/vehicles")
+			return
+		def = all[0]
+	car = CarFactory.create(def, {"audio": true})
+	add_child(car)
+	car.reset_requested.connect(respawn)
+	car.global_transform = _spawn_transform()
+	cam = ChaseCamera.new()
+	cam.name = "ChaseCamera"
+	add_child(cam)
+	cam.set_target(car)
+	Events.player_car_spawned.emit(car)
+
+
+func _spawn_transform() -> Transform3D:
+	if roads.is_empty():
+		return Transform3D(Basis.IDENTITY, Vector3(0, 2, 0))
+	var road: RoadBuilder.Road = roads[0]
+	var spawn: Dictionary = map.get("spawn", {})
+	var idx := road.index_at_distance(float(spawn.get("distance", 10.0)))
+	return road.transform_at(idx, 0.9)
+
+
+func _build_ui() -> void:
+	hud = Hud.new()
+	hud.name = "Hud"
+	add_child(hud)
+	hud.set_car(car)
+	hud.pause_pressed.connect(toggle_pause)
+	pause_menu = PauseMenu.new()
+	pause_menu.name = "PauseMenu"
+	add_child(pause_menu)
+	pause_menu.resume_requested.connect(toggle_pause)
+	pause_menu.reset_requested.connect(_on_pause_reset)
+
+
+func _on_pause_reset() -> void:
+	toggle_pause()
+	respawn()
+
+
+# --- gameplay ---------------------------------------------------------------
+
+## Puts the car back on the road at the nearest sample, facing the driving direction.
+func respawn() -> void:
+	if car == null or roads.is_empty():
+		return
+	var road: RoadBuilder.Road = roads[0]
+	var idx := road.nearest_index(car.global_position)
+	car.teleport(road.transform_at(idx, 0.9))
+	Events.toast.emit(tr("TOAST_CAR_RESET"))
+	# The teleport is applied inside the next physics step; snap the camera after it.
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if is_instance_valid(cam):
+		cam.snap()
+
+
+func toggle_pause() -> void:
+	var paused := not get_tree().paused
+	get_tree().paused = paused
+	InputSetup.release_all()
+	hud.on_paused(paused)
+	pause_menu.set_open(paused)
+
+
+func _on_back() -> void:
+	if pause_menu.is_settings_open():
+		pause_menu.close_settings()
+		return
+	toggle_pause()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("reset_car"):
+		respawn()
+
+
+# --- settings & quality -------------------------------------------------------
+
+func _apply_settings() -> void:
+	if car != null and car.input != null:
+		var scheme := Settings.get_string("controls", "scheme")
+		car.input.tilt_enabled = scheme == "tilt"
+		car.input.tilt_invert = Settings.get_bool("controls", "tilt_invert")
+		car.input.tilt_zero_deg = Settings.get_float("controls", "tilt_zero_deg")
+		car.input.tilt_sensitivity = Settings.get_float("controls", "tilt_sensitivity")
+		car.input.auto_gas = Settings.get_bool("controls", "auto_gas")
+		car.input.steer_speed = car.def.steering_speed * Settings.get_float("controls", "steer_speed")
+	if cam != null:
+		cam.distance = clampf(Settings.get_float("camera", "distance"), 6.0, 8.0)
+		cam.auto_return = Settings.get_bool("camera", "auto_return")
+	if hud != null:
+		hud.apply_settings()
+	var q := Settings.get_string("graphics", "quality")
+	_apply_quality(q if q != "" else "medium")
+
+
+func _apply_quality(profile_name: String) -> void:
+	_quality = profile_name
+	var fps_override := int(Settings.get_value("graphics", "fps_limit"))
+	var p := QualityProfiles.apply(profile_name, get_viewport(), sun, cam.camera if cam else null, env, fps_override)
+	var view := float(p.get("view_distance", 250.0))
+	for mi in _chunks:
+		mi.visibility_range_end = view + 96.0
+	var density := float(p.get("props_density", 1.0))
+	for m in _props:
+		var count := m.multimesh.instance_count
+		m.multimesh.visible_instance_count = int(float(count) * density)
+		m.visibility_range_end = view
+	Events.quality_applied.emit(profile_name)
+	Log.info("world", "quality %s applied (view %.0f m)" % [profile_name, view])
+
+
+func _on_setting_changed(section: String, key: String, _value: Variant) -> void:
+	if section == "graphics" and key == "quality" and Settings.get_string("graphics", "quality") == "":
+		_start_benchmark_if_needed()
+		return
+	_apply_settings()
+
+
+## GDD §3: pick the profile with a short (2 s) benchmark on first launch.
+func _start_benchmark_if_needed() -> void:
+	if Settings.get_string("graphics", "quality") != "":
+		return
+	_apply_quality("medium")
+	Engine.max_fps = 0
+	_bench_active = true
+	_bench_time = -0.5 # 0.5 s warm-up
+	_bench_frames = 0
+	Events.toast.emit(tr("BENCH_RUNNING"))
+
+
+func _process(delta: float) -> void:
+	if not _bench_active:
+		return
+	_bench_time += delta
+	if _bench_time > 0.0:
+		_bench_frames += 1
+	if _bench_time >= 2.0:
+		_bench_active = false
+		var fps := float(_bench_frames) / _bench_time
+		var picked := QualityProfiles.pick_from_benchmark(fps)
+		Log.info("world", "benchmark %.1f fps -> %s" % [fps, picked])
+		Settings.set_value("graphics", "quality", picked)
+		Events.toast.emit(tr("BENCH_RESULT") % tr("SET_QUALITY_" + picked.to_upper()))
+
+
+# --- loading overlay -------------------------------------------------------------
+
+func _show_loading() -> void:
+	_loading = CanvasLayer.new()
+	_loading.layer = 50
+	add_child(_loading)
+	var bg := UiTheme.make_background()
+	_loading.add_child(bg)
+	_loading_label = UiTheme.make_label(tr("LOADING"), 40)
+	_loading_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_loading_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_loading_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_loading_label.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_loading.add_child(_loading_label)
+
+
+func _set_loading_text(text: String) -> void:
+	if _loading_label != null:
+		_loading_label.text = text
+
+
+func _hide_loading() -> void:
+	if _loading != null:
+		_loading.queue_free()
+		_loading = null
+		_loading_label = null
