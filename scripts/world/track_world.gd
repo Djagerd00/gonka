@@ -28,7 +28,6 @@ var mission_view: MissionView
 var traffic_view: TrafficView
 var sound: SoundDirector
 var car_fx: CarFx
-var _event_beacon: Node3D
 var mission_hud: MissionHud
 var results: ResultsScreen
 var secrets_view: SecretsView
@@ -40,6 +39,7 @@ var places: Array = []
 var secrets: Array = []
 
 var _garage: GarageScreen
+var _event_beacon: Node3D
 var _chunks: Array[MeshInstance3D] = []
 ## Terrain chunks still to build (streaming, nearest to the car first).
 var _chunk_queue: Array[Vector2i] = []
