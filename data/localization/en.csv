@@ -5,7 +5,7 @@ MENU_FREE_DRIVE,Free drive
 MENU_SETTINGS,Settings
 MENU_QUIT,Quit
 MENU_VERSION,Version %s
-MENU_MILESTONE_NOTE,Build M2: driving on the test track and online for two — rooms by code or on the same Wi-Fi. Garage and missions arrive in later milestones.
+MENU_MILESTONE_NOTE,Build M3: online for two and the first missions — a sprint and a co-op rally on the test track. The server computes rewards and saves them to your profile.
 LOADING,Loading…
 LOADING_TERRAIN,Building the coast…
 HINT_CONTROLS,"Steer with the left buttons, gas and brake on the right. Drag on the screen to look around."
@@ -122,3 +122,60 @@ LOBBY_ERR_CAR_NOT_OWNED,You do not own this car
 LOBBY_ERR_SERVERS_FULL,All game servers are busy
 SET_DEV,Developer
 SET_LOBBY_URL,Lobby address
+MENU_PROFILE,Lv %d · %d/%d XP · %d Cr
+MISSION_COAST_RALLY_01,Coastal Rally
+MISSION_COAST_SPRINT_01,Coastal Sprint
+MISSION_PLAYERS,Players: %s
+MISSION_GATE_FINISH,FINISH
+MISSION_GATE_PAIRED,TOGETHER
+MISSION_HINT_START,Players: %s. Gather in the start circle and stop
+MISSION_NEED_PLAYERS,Needs at least %d players
+MISSION_TOO_MANY,No more than %d players
+MISSION_WAIT_ZONE,Waiting for everyone in the start circle: %d of %d
+MISSION_STOP_IN_ZONE,Stop inside the start circle
+MISSION_STARTING,Everyone is here — starting!
+MISSION_GET_READY,Get ready…
+MISSION_GO,GO!
+MISSION_FINISHING,Finished! Counting rewards…
+MISSION_SPECTATING,A mission is on — you are not in the team
+MISSION_PAUSED,Partner disconnected. Waiting %d s more
+MISSION_WAIT_TEAM,Finished! Waiting for the others
+MISSION_GOAL_PAIRED,Paired point %d/%d: arrive together (%d of %d there)
+MISSION_GOAL_FINISH,Last stretch — the finish!
+MISSION_GOAL_CP,Checkpoint %d of %d
+MISSION_DISTANCE,%.0f m
+MISSION_EV_CP,Checkpoint!
+MISSION_EV_CP_OTHER,%s took a checkpoint
+MISSION_EV_PAIRED,Paired point taken!
+MISSION_EV_FINISHED,Finished!
+MISSION_EV_FINISHED_OTHER,%s has finished
+MISSION_EV_REJECTED,Checkpoint not counted: the car cannot go that fast
+MISSION_EV_PAUSED,Partner disconnected — the mission waits up to 60 s
+MISSION_EV_RESUMED,Partner is back — go on!
+MISSION_EV_ABORTED,Start cancelled
+MISSION_EV_DROPPED,%s left the mission
+PAUSE_LEAVE_MISSION,Leave the mission
+RESULTS_OUTCOME_1,Mission complete!
+RESULTS_OUTCOME_2,Time is up
+RESULTS_OUTCOME_3,The team did not make it
+RESULTS_SUBTITLE,%s · %s
+RESULTS_COL_PLAYER,Player
+RESULTS_COL_TIME,Time
+RESULTS_COL_QUALITY,Rating
+RESULTS_COL_CREDITS,Cr
+RESULTS_COL_XP,XP
+RESULTS_STATUS_1,did not finish
+RESULTS_STATUS_2,left
+RESULTS_STATUS_3,rejected
+RESULTS_TIME,Time
+RESULTS_CARE,Care
+RESULTS_TEAMWORK,Teamwork
+RESULTS_ROUTE,Route
+RESULTS_REWARD,+%d Cr   +%d XP   +%d reputation
+RESULTS_FARM,Repeated within 30 minutes: reward ×%.2f
+RESULTS_SAVED,Saved to your profile · Lv %d (%d/%d XP) · %d Cr total
+RESULTS_NOT_SAVED,Playing without the profile server: the reward is not saved
+RESULTS_LEVEL_UP,New level: %d!
+RESULTS_RETRY,Again
+RESULTS_TO_WORLD,Back to the world
+RESULTS_WAIT_RETRY,Waiting for everyone to press «Again»…

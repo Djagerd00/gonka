@@ -74,7 +74,7 @@
  "paired_radius": 25,
  "paired_hold_s": 1.5,
  "rewards": {
-  "base_credits": 600,
+  "base_credits": 450,
   "base_xp": 120,
   "base_rep": 30,
   "rep_type": "rally"

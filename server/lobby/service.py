@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
+import math
 import re
 import secrets
 import time
@@ -25,7 +27,44 @@ TICKET_MAX_AGE_SECONDS = 24 * 3600
 
 DEVICE_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 CAR_RE = re.compile(r"^[a-z0-9_]{1,32}$")
+MISSION_RE = re.compile(r"^[a-z0-9_]{1,64}$")
 NICK_BAD = re.compile(r"[\x00-\x1f\x7f]")
+
+# Rewards (GDD §8.3, §10). Same constants as scripts/economy/rewards.gd and
+# scripts/progression/xp.gd on the game server.
+FARM_WINDOW_SECONDS = 1800  # anti-farm: completions of one mission within 30 min
+FARM_FACTORS = (1.0, 0.5, 0.25)
+MAX_LEVEL = 30
+REP_TYPES = ("street", "rally", "offroad", "delivery", "cooperation")
+# Sanity caps for one reward: a compromised or buggy game server cannot mint millions.
+MAX_REWARD_CREDITS = 50_000
+MAX_REWARD_XP = 20_000
+MAX_REWARD_REP = 5_000
+
+
+def xp_to_next(level: int) -> int:
+    """GDD §10.1: 100 + 80 (L-1) + 12 (L-1)^2."""
+    lv = max(level, 1) - 1
+    return 100 + 80 * lv + 12 * lv * lv
+
+
+def add_xp(level: int, xp: int, gained: int) -> tuple[int, int, bool]:
+    lv = min(max(level, 1), MAX_LEVEL)
+    cur = max(xp, 0) + max(gained, 0)
+    start = lv
+    while lv < MAX_LEVEL and cur >= xp_to_next(lv):
+        cur -= xp_to_next(lv)
+        lv += 1
+    return lv, cur, lv > start
+
+
+def farm_factor(recent_completions: int) -> float:
+    return FARM_FACTORS[min(max(recent_completions, 0), len(FARM_FACTORS) - 1)]
+
+
+def round_half_up(x: float) -> int:
+    """Like Godot's roundi() for non-negative numbers (Python's round() is banker's)."""
+    return int(math.floor(x + 0.5))
 
 
 class LobbyError(Exception):
@@ -193,6 +232,87 @@ class Lobby:
                 c.execute("DELETE FROM rooms WHERE code = ?", (code,))
         return len(codes)
 
+    def apply_reward(
+        self,
+        profile_id: str,
+        mission_id: str,
+        nonce: str,
+        credits: int,
+        xp: int,
+        rep: dict | None = None,
+        party_id: str = "",
+        completed: bool = False,
+        time_ms: int = 0,
+        km: float = 0.0,
+    ) -> dict:
+        """Adds a mission reward computed by a game server (GDD §8.3, appendix B).
+
+        Idempotent by nonce: a retry returns the stored answer and changes nothing.
+        The anti-farm factor is applied here, from this profile's completions of the
+        same mission in the last 30 minutes, because only the lobby sees all servers.
+        """
+        rep = dict(rep or {})
+        if not MISSION_RE.match(mission_id or ""):
+            raise LobbyError(400, "bad_mission_id")
+        if not nonce or len(nonce) > 200:
+            raise LobbyError(400, "bad_nonce")
+        if not (0 <= int(credits) <= MAX_REWARD_CREDITS) or not (0 <= int(xp) <= MAX_REWARD_XP):
+            raise LobbyError(400, "bad_amount")
+        for kind, amount in rep.items():
+            if kind not in REP_TYPES or not (0 <= int(amount) <= MAX_REWARD_REP):
+                raise LobbyError(400, "bad_rep")
+        if not (0 <= float(km) <= 1000):
+            raise LobbyError(400, "bad_amount")
+        now = self.clock()
+        with self.db.tx() as c:
+            done = c.execute("SELECT profile_id, result FROM rewards WHERE nonce = ?", (nonce,)).fetchone()
+            if done is not None:
+                if done["profile_id"] != profile_id:
+                    raise LobbyError(409, "nonce_conflict")
+                result = json.loads(done["result"])
+                result["duplicate"] = True
+                return result
+            row = c.execute("SELECT * FROM profiles WHERE id = ?", (profile_id,)).fetchone()
+            if row is None:
+                raise LobbyError(404, "unknown_profile")
+            recent = c.execute(
+                "SELECT COUNT(*) FROM rewards WHERE profile_id = ? AND mission_id = ? AND completed = 1 AND created >= ?",
+                (profile_id, mission_id, now - FARM_WINDOW_SECONDS),
+            ).fetchone()[0]
+            factor = farm_factor(recent)
+            got_credits = round_half_up(int(credits) * factor)
+            got_xp = round_half_up(int(xp) * factor)
+            got_rep = {k: round_half_up(int(v) * factor) for k, v in rep.items() if int(v) > 0}
+
+            data = loads(row["data"])
+            data["credits"] = int(data.get("credits", 0)) + got_credits
+            level, cur, level_up = add_xp(int(data.get("level", 1)), int(data.get("xp", 0)), got_xp)
+            data["level"], data["xp"] = level, cur
+            reputation = data.setdefault("reputation", {})
+            for kind, amount in got_rep.items():
+                reputation[kind] = int(reputation.get(kind, 0)) + amount
+            stats = data.setdefault("stats", {"km": 0.0, "missions": 0, "best_times": {}})
+            stats["km"] = round(float(stats.get("km", 0.0)) + float(km), 3)
+            if completed:
+                stats["missions"] = int(stats.get("missions", 0)) + 1
+                best = stats.setdefault("best_times", {})
+                if time_ms > 0 and (mission_id not in best or int(time_ms) < int(best[mission_id])):
+                    best[mission_id] = int(time_ms)
+            c.execute("UPDATE profiles SET data = ? WHERE id = ?", (dumps(data), profile_id))
+            result = {
+                "ok": True,
+                "duplicate": False,
+                "farm_factor": factor,
+                "applied": {"credits": got_credits, "xp": got_xp, "rep": got_rep},
+                "level_up": level_up,
+                "profile": {"level": level, "xp": cur, "xp_next": xp_to_next(level), "credits": data["credits"]},
+            }
+            c.execute(
+                "INSERT INTO rewards(nonce, profile_id, mission_id, completed, created, result) VALUES (?, ?, ?, ?, ?, ?)",
+                (nonce, profile_id, mission_id, 1 if completed else 0, now, dumps(result)),
+            )
+        return result
+
     def stats(self) -> dict:
         with self.db.tx() as c:
             rooms = c.execute("SELECT COUNT(*) FROM rooms").fetchone()[0]
@@ -261,4 +381,5 @@ class Lobby:
     def _public(pid: str, data: dict) -> dict:
         out = dict(data)
         out["id"] = pid
+        out["xp_next"] = xp_to_next(int(data.get("level", 1)))
         return out

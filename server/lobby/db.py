@@ -53,8 +53,17 @@ CREATE TABLE IF NOT EXISTS servers (
     rooms TEXT NOT NULL,
     last_seen REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS rewards (
+    nonce TEXT PRIMARY KEY,
+    profile_id TEXT NOT NULL,
+    mission_id TEXT NOT NULL,
+    completed INTEGER NOT NULL,
+    created REAL NOT NULL,
+    result TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_tickets_code ON tickets(code);
 CREATE INDEX IF NOT EXISTS idx_members_profile ON room_members(profile_id);
+CREATE INDEX IF NOT EXISTS idx_rewards_farm ON rewards(profile_id, mission_id, created);
 """
 
 

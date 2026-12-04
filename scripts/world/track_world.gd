@@ -2,6 +2,7 @@ extends Node3D
 ## Offline drive world (M1): builds a map from data/maps/<id>.json — sky, sea,
 ## terrain chunks, roads, houses, props — spawns the player's car with camera,
 ## HUD and engine sound, applies the quality profile (2 s benchmark on first run).
+## Online (M2/M3) it also shows the other cars and the missions.
 
 @export_file("*.json") var map_path := "res://data/maps/test_track.json"
 
@@ -17,6 +18,10 @@ var env: Environment
 ## Online session (M2): the world also shows the other players' cars.
 var online := false
 var sync: NetCarSync
+## Missions (M3, online only): world markers, HUD part, results screen.
+var mission_view: MissionView
+var mission_hud: MissionHud
+var results: ResultsScreen
 
 var _chunks: Array[MeshInstance3D] = []
 var _props: Array[MultiMeshInstance3D] = []
@@ -53,6 +58,7 @@ func _ready() -> void:
 		sync.name = "NetCarSync"
 		add_child(sync)
 		sync.setup(Game.net, car, hud)
+		_setup_missions()
 	_apply_settings()
 	Settings.changed.connect(_on_setting_changed)
 	Events.back_requested.connect(_on_back)
@@ -221,6 +227,86 @@ func _on_pause_reset() -> void:
 	respawn()
 
 
+# --- missions (M3) ------------------------------------------------------------
+
+func _setup_missions() -> void:
+	var net: NetClient = Game.net
+	mission_view = MissionView.new()
+	mission_view.name = "Missions"
+	add_child(mission_view)
+	mission_view.setup(net, String(map.get("id", "test_track")))
+	mission_hud = MissionHud.new()
+	mission_hud.name = "MissionHud"
+	hud.add_mission_hud(mission_hud)
+	mission_hud.setup(net, mission_view, car)
+	results = ResultsScreen.new()
+	results.name = "Results"
+	add_child(results)
+	results.setup(net)
+	results.visibility_toggled.connect(func(open: bool) -> void:
+		if not pause_menu.visible:
+			hud.on_paused(open)
+	)
+	if not net.results.is_empty() and net.mission_phase() == Mission.Phase.RESULTS:
+		results.show_results(net.results) # came back while the results were shown
+	net.mission_changed.connect(_update_controls)
+	net.mission_event.connect(_on_mission_event)
+	pause_menu.leave_mission_requested.connect(func() -> void:
+		net.send_mission_cmd(NetProtocol.MissionCmd.QUIT)
+		toggle_pause()
+	)
+	sync.grid_teleported.connect(_snap_camera_later)
+	_update_controls()
+
+
+## Controls are locked during the 3-2-1 countdown on the start grid and while paused.
+func _update_controls() -> void:
+	if car == null:
+		return
+	var countdown := false
+	var in_mission := false
+	if online and Game.net != null:
+		var phase := Game.net.mission_phase()
+		var mine := Game.net.in_mission_team()
+		countdown = mine and phase == Mission.Phase.COUNTDOWN
+		in_mission = mine and (phase == Mission.Phase.COUNTDOWN or phase == Mission.Phase.RUNNING)
+	car.controls_enabled = not pause_menu.visible and not countdown
+	pause_menu.set_mission_active(in_mission)
+
+
+func _on_mission_event(kind: int, slot: int, _cp: int, _ms: int) -> void:
+	var net: NetClient = Game.net
+	var mine := slot == net.slot
+	var nick := String(net.player(slot).get("nickname", "?"))
+	var text := ""
+	match kind:
+		Mission.Ev.CHECKPOINT:
+			text = tr("MISSION_EV_CP") if mine else tr("MISSION_EV_CP_OTHER") % nick
+		Mission.Ev.PAIRED:
+			text = tr("MISSION_EV_PAIRED")
+		Mission.Ev.FINISHED:
+			text = tr("MISSION_EV_FINISHED") if mine else tr("MISSION_EV_FINISHED_OTHER") % nick
+		Mission.Ev.REJECTED:
+			text = tr("MISSION_EV_REJECTED") if mine else ""
+		Mission.Ev.PAUSED:
+			text = tr("MISSION_EV_PAUSED")
+		Mission.Ev.RESUMED:
+			text = tr("MISSION_EV_RESUMED")
+		Mission.Ev.ABORTED:
+			text = tr("MISSION_EV_ABORTED")
+		Mission.Ev.DROPPED:
+			text = tr("MISSION_EV_DROPPED") % nick if not mine else ""
+	if text != "":
+		Events.toast.emit(text)
+
+
+func _snap_camera_later() -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if is_instance_valid(cam):
+		cam.snap()
+
+
 # --- gameplay ---------------------------------------------------------------
 
 ## Puts the car back on the road at the nearest sample, facing the driving direction.
@@ -240,14 +326,14 @@ func respawn() -> void:
 
 func toggle_pause() -> void:
 	var paused := not pause_menu.visible
-	if online:
-		# The world keeps running online: the car just stops taking input.
-		car.controls_enabled = not paused
-	else:
+	if not online:
 		get_tree().paused = paused
 	InputSetup.release_all()
 	hud.on_paused(paused)
 	pause_menu.set_open(paused)
+	if online:
+		# The world keeps running online: the car just stops taking input.
+		_update_controls()
 
 
 func _on_back() -> void:

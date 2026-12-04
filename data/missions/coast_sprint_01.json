@@ -68,7 +68,7 @@
   }
  ],
  "rewards": {
-  "base_credits": 400,
+  "base_credits": 300,
   "base_xp": 80,
   "base_rep": 20,
   "rep_type": "street"

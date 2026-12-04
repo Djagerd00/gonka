@@ -5,6 +5,9 @@ extends Node
 ## push when cars overlap (GDD §3: no rigid-body contact between players), handles
 ## server corrections and reports partner distance / connection state to the HUD.
 
+## The server put our car on a mission start grid.
+signal grid_teleported
+
 const SEND_INTERVAL := 1.0 / float(NetProtocol.STATE_HZ)
 ## Cars are treated as circles of this radius for the soft push.
 const PUSH_RADIUS := 1.3
@@ -18,13 +21,19 @@ var remote_cars := {} # slot -> RemoteCar
 
 var _acc := 0.0
 var _teleport_pending := true # the first state after spawn is a teleport
+## Physics frames to skip after a teleport: the new transform is applied inside the next
+## physics step, and a TELEPORT state with the old position would look like a cheat.
+var _teleport_wait := 0
 
 
 func setup(p_net: NetClient, p_car: CarController, p_hud: Hud) -> void:
 	net = p_net
 	car = p_car
 	hud = p_hud
-	car.teleported.connect(func() -> void: _teleport_pending = true)
+	car.teleported.connect(func() -> void:
+		_teleport_pending = true
+		_teleport_wait = 2
+	)
 	net.event_received.connect(_on_event)
 	net.connection_lost.connect(func() -> void: Events.toast.emit(tr("NET_LOST")))
 	net.reconnected.connect(func() -> void:
@@ -38,7 +47,9 @@ func _physics_process(delta: float) -> void:
 	if net == null or car == null or not is_instance_valid(car):
 		return
 	_acc += delta
-	if _acc >= SEND_INTERVAL:
+	if _teleport_wait > 0:
+		_teleport_wait -= 1
+	elif _acc >= SEND_INTERVAL:
 		_acc = fmod(_acc, SEND_INTERVAL)
 		net.send_state(build_state(car, _teleport_pending))
 		_teleport_pending = false
@@ -131,6 +142,11 @@ func _on_event(event: int, slot: int, st: NetCarState) -> void:
 			if slot == net.slot and st != null:
 				Log.warn("net", "server correction: back to %s" % str(st.position))
 				car.teleport(Transform3D(st.basis(), st.position + Vector3.UP * 0.5))
+		NetProtocol.Event.MISSION_GRID:
+			if slot == net.slot and st != null:
+				# Start grid: the position already includes the lift above the road.
+				car.teleport(Transform3D(Basis.from_euler(Vector3(0.0, st.yaw, 0.0)), st.position))
+				grid_teleported.emit()
 		NetProtocol.Event.PLAYER_LOST:
 			Events.toast.emit(tr("NET_PLAYER_LOST") % _nick(slot))
 		NetProtocol.Event.PLAYER_BACK:

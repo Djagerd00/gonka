@@ -15,6 +15,8 @@ var _toast: Label
 var _toast_time := 0.0
 var _root: Control
 var _net_label: Label
+## Online missions (M3): panel, countdown, arrow. null offline.
+var mission_hud: MissionHud
 
 
 func _ready() -> void:
@@ -94,6 +96,12 @@ func on_paused(paused: bool) -> void:
 	_pause_btn.visible = not paused
 
 
+func add_mission_hud(mh: MissionHud) -> void:
+	mission_hud = mh
+	_root.add_child(mh)
+	_root.move_child(mh, 0) # below the touch pads and buttons
+
+
 func show_toast(text: String, seconds: float = 2.5) -> void:
 	_toast.text = text
 	_toast.modulate.a = 1.0
@@ -103,6 +111,10 @@ func show_toast(text: String, seconds: float = 2.5) -> void:
 func _process(delta: float) -> void:
 	if car != null and is_instance_valid(car):
 		touch.set_nitro_fill(car.nitro / CarController.NITRO_MAX)
+	if mission_hud != null:
+		# Toasts move below the mission panel while it is shown.
+		var mt: float = UiTheme.safe_margins(get_viewport())["top"]
+		_toast.position.y = (190.0 if mission_hud.panel_visible() else 24.0) + mt
 	if _toast_time > 0.0:
 		_toast_time -= delta
 		if _toast_time < 0.5:

@@ -5,7 +5,7 @@ MENU_FREE_DRIVE,Свободная езда
 MENU_SETTINGS,Настройки
 MENU_QUIT,Выход
 MENU_VERSION,Версия %s
-MENU_MILESTONE_NOTE,Сборка M2: езда на тестовой трассе и онлайн на двоих — комнаты по коду или в одной Wi-Fi сети. Гараж и задания появятся в следующих этапах.
+MENU_MILESTONE_NOTE,Сборка M3: онлайн на двоих и первые задания — спринт и кооперативное ралли на тестовой трассе. Награды считает сервер и сохраняет в профиле.
 LOADING,Загрузка…
 LOADING_TERRAIN,Строим берег…
 HINT_CONTROLS,"Руль — кнопки слева, газ и тормоз — справа. Проведите пальцем по экрану, чтобы осмотреться."
@@ -122,3 +122,60 @@ LOBBY_ERR_CAR_NOT_OWNED,У вас нет этой машины
 LOBBY_ERR_SERVERS_FULL,Все игровые серверы заняты
 SET_DEV,Для разработчика
 SET_LOBBY_URL,Адрес лобби
+MENU_PROFILE,Ур. %d · %d/%d XP · %d Cr
+MISSION_COAST_RALLY_01,Береговое ралли
+MISSION_COAST_SPRINT_01,Береговой спринт
+MISSION_PLAYERS,Игроков: %s
+MISSION_GATE_FINISH,ФИНИШ
+MISSION_GATE_PAIRED,ВМЕСТЕ
+MISSION_HINT_START,Игроков: %s. Соберитесь в круге старта и остановитесь
+MISSION_NEED_PLAYERS,Нужно минимум %d игрока
+MISSION_TOO_MANY,Не больше %d игроков
+MISSION_WAIT_ZONE,Ждём всех в круге старта: %d из %d
+MISSION_STOP_IN_ZONE,Остановитесь в круге старта
+MISSION_STARTING,Все на месте — старт!
+MISSION_GET_READY,Приготовьтесь…
+MISSION_GO,ВПЕРЁД!
+MISSION_FINISHING,Финиш! Считаем награды…
+MISSION_SPECTATING,Идёт задание — вы не в команде
+MISSION_PAUSED,Напарник отключился. Ждём ещё %d с
+MISSION_WAIT_TEAM,Финиш! Ждём остальных
+MISSION_GOAL_PAIRED,Парная точка %d/%d: приезжайте вместе (%d из %d на месте)
+MISSION_GOAL_FINISH,Последний рывок — финиш!
+MISSION_GOAL_CP,Чекпойнт %d из %d
+MISSION_DISTANCE,%.0f м
+MISSION_EV_CP,Чекпойнт!
+MISSION_EV_CP_OTHER,%s взял чекпойнт
+MISSION_EV_PAIRED,Парная точка взята!
+MISSION_EV_FINISHED,Финиш!
+MISSION_EV_FINISHED_OTHER,%s на финише
+MISSION_EV_REJECTED,Чекпойнт не засчитан: так быстро машина не ездит
+MISSION_EV_PAUSED,Напарник отключился — задание на паузе до 60 с
+MISSION_EV_RESUMED,Напарник вернулся — продолжаем!
+MISSION_EV_ABORTED,Старт отменён
+MISSION_EV_DROPPED,%s покинул задание
+PAUSE_LEAVE_MISSION,Покинуть задание
+RESULTS_OUTCOME_1,Задание выполнено!
+RESULTS_OUTCOME_2,Время вышло
+RESULTS_OUTCOME_3,Команда не доехала
+RESULTS_SUBTITLE,%s · %s
+RESULTS_COL_PLAYER,Игрок
+RESULTS_COL_TIME,Время
+RESULTS_COL_QUALITY,Оценка
+RESULTS_COL_CREDITS,Cr
+RESULTS_COL_XP,XP
+RESULTS_STATUS_1,не доехал
+RESULTS_STATUS_2,вышел
+RESULTS_STATUS_3,не засчитано
+RESULTS_TIME,Время
+RESULTS_CARE,Сохранность
+RESULTS_TEAMWORK,Командная игра
+RESULTS_ROUTE,Маршрут
+RESULTS_REWARD,+%d Cr   +%d XP   +%d репутации
+RESULTS_FARM,Повтор задания за 30 минут: награда ×%.2f
+RESULTS_SAVED,Сохранено в профиле · Ур. %d (%d/%d XP) · всего %d Cr
+RESULTS_NOT_SAVED,Игра без сервера профилей: награда не сохраняется
+RESULTS_LEVEL_UP,Новый уровень: %d!
+RESULTS_RETRY,Ещё раз
+RESULTS_TO_WORLD,В мир
+RESULTS_WAIT_RETRY,"Ждём, пока все нажмут «Ещё раз»…"

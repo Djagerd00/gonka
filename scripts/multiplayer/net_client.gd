@@ -13,6 +13,10 @@ signal event_received(event: int, slot: int, state: NetCarState)
 signal connection_lost
 signal reconnected
 signal gave_up
+## M3: mission state / events / results from the server (the client only displays them).
+signal mission_changed
+signal mission_event(kind: int, slot: int, cp: int, ms: int)
+signal results_received(results: Dictionary)
 
 enum Status { IDLE, CONNECTING, IN_ROOM, RECONNECTING, FAILED }
 
@@ -40,6 +44,11 @@ var resume_state: NetCarState
 var remote := {} # slot -> NetInterpolator
 var ghosts := {} # slot -> bool
 var clock := PlayoutClock.new()
+## Last MISSION message (NetProtocol.decode) and when it arrived (local ms).
+var mission := {}
+var mission_rx_ms := 0
+## Last RESULTS message.
+var results := {}
 
 var _peer: ENetMultiplayerPeer
 var _attempt_started_ms := 0
@@ -62,6 +71,8 @@ func connect_to(p_host: String, p_port: int, p_params: Dictionary) -> Error:
 	remote.clear()
 	ghosts.clear()
 	clock.reset()
+	mission = {}
+	results = {}
 	var err := _open()
 	if err == OK:
 		status = Status.CONNECTING
@@ -130,6 +141,41 @@ func send_ready(is_ready: bool) -> void:
 func send_start(p_map_id: String) -> void:
 	if status == Status.IN_ROOM:
 		_send(NetProtocol.start(p_map_id), true)
+
+
+func send_mission_cmd(cmd: int) -> void:
+	if status == Status.IN_ROOM and not mission.is_empty():
+		_send(NetProtocol.mission_cmd(cmd, int(mission.get("run_id", 0))), true)
+
+
+func mission_phase() -> int:
+	return int(mission.get("phase", Mission.Phase.IDLE))
+
+
+## Running time of the mission now, extrapolated from the last state (paused = frozen).
+func mission_elapsed_ms() -> int:
+	var base := int(mission.get("elapsed_ms", 0))
+	if mission_phase() != Mission.Phase.RUNNING or bool(mission.get("paused", false)):
+		return base
+	return base + (now_ms() - mission_rx_ms)
+
+
+func mission_countdown_ms() -> int:
+	return maxi(0, int(mission.get("countdown_ms", 0)) - (now_ms() - mission_rx_ms))
+
+
+## This client's entry in the mission state ({} if not in the zone / team).
+func mission_me() -> Dictionary:
+	for p: Dictionary in mission.get("players", []):
+		if int(p["slot"]) == slot:
+			return p
+	return {}
+
+
+func in_mission_team() -> bool:
+	var me := mission_me()
+	return not me.is_empty() and (int(me["bits"]) & Mission.Bit.IN_TEAM) != 0 \
+		and (int(me["bits"]) & Mission.Bit.DROPPED) == 0
 
 
 func player(slot_id: int) -> Dictionary:
@@ -307,6 +353,15 @@ func _handle(pkt: PackedByteArray) -> void:
 			event_received.emit(int(m["event"]), int(m["slot"]), st)
 		NetProtocol.Msg.WORLD:
 			world_time_h = float(m["world_time_h"])
+		NetProtocol.Msg.MISSION:
+			mission = m
+			mission_rx_ms = now_ms()
+			mission_changed.emit()
+		NetProtocol.Msg.MISSION_EVENT:
+			mission_event.emit(int(m["kind"]), int(m["slot"]), int(m["cp"]), int(m["ms"]))
+		NetProtocol.Msg.RESULTS:
+			results = m
+			results_received.emit(m)
 
 
 func _send(bytes: PackedByteArray, reliable: bool) -> void:

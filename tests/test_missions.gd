@@ -208,7 +208,7 @@ func test_two_bots_complete_checkpoint_rally() -> void:
 		check_eq(int(row["status"]), Mission.Status.OK, "%s finished" % row["nickname"])
 		var q := float(row["quality"])
 		check(q >= 0.6 and q <= 1.2, "quality %.2f in range" % q)
-		var expected := 600.0 * 1.25 * q * 1.15 # base * difficulty 2 * quality * party of two
+		var expected := float(def.base_credits) * 1.25 * q * 1.15 # base * difficulty 2 * quality * party of two
 		check_near(float(row["credits"]), expected, expected * 0.01 + 1.0, "credits follow GDD §8.3")
 		check(int(row["xp"]) > 0, "xp granted")
 		var scores: Array = row["scores"]
@@ -306,7 +306,8 @@ func test_sprint_solo_and_anti_farm_retry() -> void:
 	var time_s := float(row["time_ms"]) / 1000.0
 	check(time_s > 30.0 and time_s < 45.0, "time %.1f s matches ~1.2 km at 32 m/s" % time_s)
 	check_near(float(row["scores"][2]), Rewards.SOLO_TEAMWORK, 0.01, "solo teamwork score")
-	check_near(float(row["credits"]), 400.0 * float(row["quality"]), 3.0, "solo, difficulty 1: base x quality")
+	check_near(float(row["credits"]), float(MissionRegistry.get_def(SPRINT).base_credits) * float(row["quality"]), 3.0,
+		"solo, difficulty 1: base x quality")
 	# Retry vote: Ann alone votes -> straight back to the countdown on the grid.
 	a.target_d = a.d
 	h.dir.on_command(h.slot_of(10), NetProtocol.MissionCmd.RETRY, int(h.results["run_id"]))

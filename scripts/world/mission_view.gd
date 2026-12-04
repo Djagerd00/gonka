@@ -1,0 +1,183 @@
+class_name MissionView
+extends Node3D
+## Missions in the 3D world (client only, GDD §12): start zones of every mission of the
+## map (a glowing pad, a light column and a name sign) and the gates of the active run
+## (the next checkpoint bright, the one after it faint). Everything comes from the
+## server's mission state; nothing here decides progress.
+
+const COLOR_RALLY := Color(0.98, 0.55, 0.24)
+const COLOR_SPRINT := Color(0.25, 0.85, 0.85)
+const COLOR_PAIRED := Color(0.72, 0.45, 1.0)
+const COLOR_FINISH := Color(0.97, 0.97, 0.95)
+const GATE_HEIGHT := 5.0
+
+var net: NetClient
+var defs: Array[MissionDef] = []
+var _markers := {} # mission id -> Node3D
+var _gates: Array[Node3D] = []
+var _gate_key := ""
+
+
+func setup(p_net: NetClient, map_id: String) -> void:
+	net = p_net
+	defs = MissionRegistry.for_map(map_id)
+	for d in defs:
+		var marker := _make_start_marker(d)
+		add_child(marker)
+		_markers[d.id] = marker
+	for i in 2:
+		var g := Node3D.new()
+		g.name = "Gate_%d" % i
+		g.visible = false
+		add_child(g)
+		_gates.append(g)
+	net.mission_changed.connect(refresh)
+	refresh()
+
+
+func def_by_id(id: String) -> MissionDef:
+	for d in defs:
+		if d.id == id:
+			return d
+	return null
+
+
+## Target the player should drive to now (next checkpoint), or null.
+func current_target() -> MissionDef.Checkpoint:
+	var d := def_by_id(String(net.mission.get("mission_id", "")))
+	if d == null or net.mission_phase() != Mission.Phase.RUNNING:
+		return null
+	var idx := _next_index(d)
+	return d.checkpoints[idx] if idx >= 0 and idx < d.checkpoints.size() else null
+
+
+func refresh() -> void:
+	var phase := net.mission_phase()
+	var active_id := String(net.mission.get("mission_id", ""))
+	for id: String in _markers:
+		var m: Node3D = _markers[id]
+		# Start pads are visible while nothing runs; the waiting one stays lit in LOBBY.
+		m.visible = phase == Mission.Phase.IDLE or (phase == Mission.Phase.LOBBY and id == active_id)
+	var d := def_by_id(active_id)
+	var show_gates := d != null and phase == Mission.Phase.RUNNING and net.in_mission_team()
+	if not show_gates:
+		for g in _gates:
+			g.visible = false
+		_gate_key = ""
+		return
+	var idx := _next_index(d)
+	var key := "%s:%d:%d" % [d.id, int(net.mission.get("run_id", 0)), idx]
+	if key == _gate_key:
+		return
+	_gate_key = key
+	for i in _gates.size():
+		var g := _gates[i]
+		var cp_i := idx + i
+		for c in g.get_children():
+			c.queue_free()
+		g.visible = cp_i < d.checkpoints.size()
+		if g.visible:
+			_build_gate(g, d, cp_i, 1.0 if i == 0 else 0.35)
+
+
+func _next_index(d: MissionDef) -> int:
+	if d.is_rally():
+		return int(net.mission.get("team_next", 0))
+	return int(net.mission_me().get("next", 0))
+
+
+func _build_gate(g: Node3D, d: MissionDef, cp_i: int, alpha: float) -> void:
+	var cp := d.checkpoints[cp_i]
+	var last := cp_i == d.checkpoints.size() - 1
+	var color := COLOR_PAIRED if cp.paired else (COLOR_FINISH if last else (COLOR_RALLY if d.is_rally() else COLOR_SPRINT))
+	g.global_transform = Transform3D(Basis.looking_at(cp.heading, Vector3.UP), cp.pos)
+	var half := minf(cp.radius, 7.0)
+	var mat := _material(color, alpha)
+	for side in [-1.0, 1.0]:
+		var post := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(0.4, GATE_HEIGHT, 0.4)
+		post.mesh = box
+		post.material_override = mat
+		post.position = Vector3(side * half, GATE_HEIGHT * 0.5, 0.0)
+		g.add_child(post)
+	var banner := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(half * 2.0 + 0.4, 0.8, 0.2)
+	banner.mesh = bm
+	banner.material_override = mat
+	banner.position = Vector3(0.0, GATE_HEIGHT, 0.0)
+	g.add_child(banner)
+	var ring := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	var r := d.paired_radius if cp.paired else cp.radius
+	torus.inner_radius = r - 0.35
+	torus.outer_radius = r
+	ring.mesh = torus
+	ring.material_override = _material(color, alpha * 0.6)
+	ring.position = Vector3(0.0, 0.15, 0.0)
+	g.add_child(ring)
+	if alpha > 0.5:
+		var text := tr("MISSION_GATE_FINISH") if last else (tr("MISSION_GATE_PAIRED") if cp.paired else "%d" % (cp_i + 1))
+		g.add_child(_label(text, Vector3(0.0, GATE_HEIGHT + 1.4, 0.0), color))
+
+
+func _make_start_marker(d: MissionDef) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Start_" + d.id
+	root.position = d.start_pos
+	var color := COLOR_RALLY if d.is_rally() else COLOR_SPRINT
+	var pad := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = d.start_radius
+	cyl.bottom_radius = d.start_radius
+	cyl.height = 0.12
+	cyl.radial_segments = 32
+	pad.mesh = cyl
+	pad.material_override = _material(color, 0.22)
+	pad.position = Vector3(0.0, 0.12, 0.0)
+	root.add_child(pad)
+	var ring := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = d.start_radius - 0.4
+	torus.outer_radius = d.start_radius
+	ring.mesh = torus
+	ring.material_override = _material(color, 0.8)
+	ring.position = Vector3(0.0, 0.2, 0.0)
+	root.add_child(ring)
+	var beam := MeshInstance3D.new()
+	var bc := CylinderMesh.new()
+	bc.top_radius = 0.6
+	bc.bottom_radius = 1.2
+	bc.height = 16.0
+	beam.mesh = bc
+	beam.material_override = _material(color, 0.35)
+	beam.position = Vector3(0.0, 8.0, 0.0)
+	root.add_child(beam)
+	var players := "%d" % d.min_players if d.min_players == d.max_players else "%d–%d" % [d.min_players, d.max_players]
+	root.add_child(_label("%s\n%s" % [tr(d.name_key), tr("MISSION_PLAYERS") % players], Vector3(0.0, 17.5, 0.0), color))
+	return root
+
+
+static func _material(color: Color, alpha: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(color.r, color.g, color.b, alpha)
+	if alpha < 0.99:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
+
+static func _label(text: String, pos: Vector3, color: Color) -> Label3D:
+	var l := Label3D.new()
+	l.text = text
+	l.position = pos
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.font_size = 72
+	l.pixel_size = 0.02
+	l.outline_size = 18
+	l.modulate = color.lightened(0.3)
+	l.outline_modulate = Color(0, 0, 0, 0.75)
+	l.fixed_size = false
+	return l

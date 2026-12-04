@@ -15,7 +15,7 @@ from config import Config
 from db import Database
 from service import GameServer, Lobby, LobbyError
 
-VERSION = "1"
+VERSION = "2"  # 2 = M3: rewards
 
 
 class ProfileIn(BaseModel):
@@ -39,6 +39,19 @@ class VerifyIn(BaseModel):
 class HeartbeatRoom(BaseModel):
     code: str
     players: int = 0
+
+
+class RewardIn(BaseModel):
+    profile_id: str = Field(min_length=1, max_length=64)
+    mission_id: str = Field(min_length=1, max_length=64)
+    nonce: str = Field(min_length=8, max_length=200)
+    credits: int = Field(ge=0)
+    xp: int = Field(ge=0)
+    rep: dict[str, int] = {}
+    party_id: str = Field(default="", max_length=64)
+    completed: bool = False
+    time_ms: int = Field(default=0, ge=0)
+    km: float = Field(default=0.0, ge=0)
 
 
 class HeartbeatIn(BaseModel):
@@ -110,8 +123,8 @@ def create_app(config: Config | None = None) -> FastAPI:
         return lobby.heartbeat(body.server_id, body.host, body.port, [r.model_dump() for r in body.rooms])
 
     @app.post("/internal/apply_reward", dependencies=[Depends(server_auth)])
-    def apply_reward() -> JSONResponse:
-        return JSONResponse(status_code=501, content={"error": "not_implemented", "message": "milestone M3"})
+    def apply_reward(body: RewardIn) -> dict:
+        return lobby.apply_reward(**body.model_dump())
 
     @app.post("/internal/purchase", dependencies=[Depends(server_auth)])
     def purchase() -> JSONResponse:

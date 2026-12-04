@@ -1,8 +1,12 @@
 extends Control
-## Main menu. Shows only what works: free drive, online (M2) and settings.
-## Garage / map / missions appear when their milestones land (GDD §15).
+## Main menu. Shows only what works: free drive, online (M2/M3) and settings.
+## With a lobby configured it shows the server profile: level and credits (M3).
+## Garage / map / mission list appear when their milestones land (GDD §15).
+
+static var _fetched := false
 
 var _settings: SettingsPanel
+var _profile_label: Label
 
 
 func _ready() -> void:
@@ -51,6 +55,10 @@ func _build() -> void:
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.custom_minimum_size = Vector2(420, 0)
 	left.add_child(note)
+	_profile_label = UiTheme.make_label("", 26, UiTheme.ACCENT)
+	left.add_child(_profile_label)
+	_show_profile()
+	_refresh_profile()
 
 	var buttons := VBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -75,6 +83,28 @@ func _build() -> void:
 	outer.add_child(version)
 	if is_instance_valid(_settings):
 		move_child(_settings, get_child_count() - 1)
+
+
+func _show_profile() -> void:
+	var p: Dictionary = Game.profile.profile if Game.profile != null else {}
+	_profile_label.visible = not p.is_empty()
+	if not p.is_empty():
+		_profile_label.text = tr("MENU_PROFILE") % [int(p.get("level", 1)), int(p.get("xp", 0)),
+			int(p.get("xp_next", Xp.to_next(int(p.get("level", 1))))), int(p.get("credits", 0))]
+
+
+## Loads the server profile once per launch (the results screen keeps it current).
+func _refresh_profile() -> void:
+	var url := Settings.get_string("network", "lobby_url")
+	if _fetched or url == "" or Game.profile == null:
+		return
+	_fetched = true
+	Game.profile.set_base_url(url)
+	var r: Dictionary = await Game.profile.ensure_profile(Game.device_id(), Game.nickname())
+	if bool(r.get("ok", false)):
+		Settings.set_value("network", "profile_token", Game.profile.token)
+	if is_instance_valid(_profile_label):
+		_show_profile()
 
 
 func _open_settings() -> void:

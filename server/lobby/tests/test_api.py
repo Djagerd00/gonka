@@ -67,3 +67,20 @@ def test_heartbeat(client):
     a = _profile(client)
     r = client.post("/v1/rooms", json={}, headers={"Authorization": f"Bearer {a}"})
     assert r.status_code == 200 and r.json()["host"] == "10.0.0.5"
+
+
+def test_apply_reward_over_http(client):
+    token = _profile(client, "device-api-00RW", "Ann")
+    pid = client.get("/v1/profile", headers={"Authorization": f"Bearer {token}"}).json()["id"]
+    body = {"profile_id": pid, "mission_id": "coast_sprint_01", "nonce": "api-run-1:p", "credits": 340, "xp": 68,
+            "rep": {"street": 17}, "party_id": "R:1", "completed": True, "time_ms": 40000, "km": 1.2}
+    assert client.post("/internal/apply_reward", json=body).status_code == 401
+    r = client.post("/internal/apply_reward", json=body, headers={"X-Server-Secret": SECRET})
+    assert r.status_code == 200, r.text
+    assert r.json()["applied"]["credits"] == 340 and r.json()["profile"]["credits"] == 340
+    again = client.post("/internal/apply_reward", json=body, headers={"X-Server-Secret": SECRET})
+    assert again.status_code == 200 and again.json()["duplicate"] is True
+    p = client.get("/v1/profile", headers={"Authorization": f"Bearer {token}"}).json()
+    assert p["credits"] == 340 and p["xp"] == 68 and p["xp_next"] == 100
+    bad = dict(body, nonce="api-run-2:p", credits=-5)
+    assert client.post("/internal/apply_reward", json=bad, headers={"X-Server-Secret": SECRET}).status_code == 422

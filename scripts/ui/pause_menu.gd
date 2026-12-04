@@ -1,12 +1,17 @@
 class_name PauseMenu
 extends CanvasLayer
-## Pause overlay: resume, put the car back on the road, settings, main menu.
+## Pause overlay: resume, put the car back on the road, settings, leave the mission
+## (online, M3), main menu.
 
 signal resume_requested
 signal reset_requested
+## Online: the player leaves the running mission (shown only while in one).
+signal leave_mission_requested
 
 var _panel: Control
 var _settings: SettingsPanel
+var _leave_btn: Button
+var _mission_active := false
 
 
 func _ready() -> void:
@@ -54,6 +59,17 @@ func _build() -> void:
 		var cb: Callable = it[1]
 		b.pressed.connect(cb)
 		v.add_child(b)
+	_leave_btn = UiTheme.make_button(tr("PAUSE_LEAVE_MISSION"), 440)
+	_leave_btn.pressed.connect(func() -> void: leave_mission_requested.emit())
+	_leave_btn.visible = _mission_active
+	v.add_child(_leave_btn)
+	v.move_child(_leave_btn, 3)
+
+
+func set_mission_active(active: bool) -> void:
+	_mission_active = active
+	if is_instance_valid(_leave_btn):
+		_leave_btn.visible = active
 
 
 func set_open(open: bool) -> void:
