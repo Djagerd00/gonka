@@ -29,7 +29,7 @@ func check(cond: bool, msg: String) -> bool:
 
 
 func check_eq(actual: Variant, expected: Variant, msg: String = "") -> bool:
-	var ok := typeof(actual) == typeof(expected) and actual == expected
+	var ok: bool = typeof(actual) == typeof(expected) and actual == expected
 	if not ok and typeof(actual) in [TYPE_INT, TYPE_FLOAT] and typeof(expected) in [TYPE_INT, TYPE_FLOAT]:
 		ok = is_equal_approx(float(actual), float(expected))
 	if not ok:
