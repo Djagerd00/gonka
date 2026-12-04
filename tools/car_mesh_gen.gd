@@ -15,6 +15,13 @@ const TAILLIGHT := Color(0.85, 0.08, 0.06)
 const PLATE := Color(0.92, 0.92, 0.88)
 const TYRE := Color(0.08, 0.08, 0.09)
 const HUB := Color(0.75, 0.77, 0.8)
+## Rim styles (GDD §6.6: 4 kinds): [spokes, hub colour, spoke colour, cap share].
+const RIMS := [
+	[5, Color(0.75, 0.77, 0.8), Color(0.45, 0.47, 0.5), 0.58],
+	[8, Color(0.15, 0.15, 0.17), Color(0.35, 0.35, 0.38), 0.62],
+	[3, Color(0.85, 0.7, 0.3), Color(0.6, 0.48, 0.2), 0.55],
+	[10, Color(0.92, 0.92, 0.95), Color(0.7, 0.72, 0.76), 0.66],
+]
 
 static var _wheel_cache: Dictionary = {}
 
@@ -56,15 +63,6 @@ static func set_paint(body: Node3D, paint: Color) -> void:
 	var mat := mi.mesh.surface_get_material(0) as StandardMaterial3D
 	if mat != null:
 		mat.albedo_color = paint
-
-
-## Rim styles (GDD §6.6: 4 kinds): [spokes, hub colour, spoke colour, cap share].
-const RIMS := [
-	[5, Color(0.75, 0.77, 0.8), Color(0.45, 0.47, 0.5), 0.58],
-	[8, Color(0.15, 0.15, 0.17), Color(0.35, 0.35, 0.38), 0.62],
-	[3, Color(0.85, 0.7, 0.3), Color(0.6, 0.48, 0.2), 0.55],
-	[10, Color(0.92, 0.92, 0.95), Color(0.7, 0.72, 0.76), 0.66],
-]
 
 
 ## Shared wheel mesh (tyre + hub cap on +X). Cached per size and rim style.
