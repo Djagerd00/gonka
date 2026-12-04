@@ -1,0 +1,7 @@
+{
+  "_doc": "GDD §6.5 tyre table. Multipliers per surface class; 'wet' replaces 'asphalt' in rain. top_kmh adds to top speed.",
+  "road":    {"asphalt": 1.00, "loose": 0.75, "wet": 0.90, "snow": 0.65, "top_kmh": 0,  "price": 1500},
+  "sport":   {"asphalt": 1.12, "loose": 0.65, "wet": 0.80, "snow": 0.50, "top_kmh": 3,  "price": 1500},
+  "rally":   {"asphalt": 0.95, "loose": 1.10, "wet": 0.95, "snow": 0.90, "top_kmh": -3, "price": 1500},
+  "offroad": {"asphalt": 0.88, "loose": 1.15, "wet": 0.95, "snow": 1.00, "top_kmh": -8, "price": 1500}
+}

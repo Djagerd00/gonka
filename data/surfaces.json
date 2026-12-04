@@ -1,0 +1,18 @@
+{
+  "_doc": "GDD §5.3 grip table. Columns: weather class dry|rain|snow. Final grip = surface * tyre, never below min_grip.",
+  "min_grip": 0.2,
+  "grip": {
+    "asphalt": {"dry": 1.00, "rain": 0.82, "snow": 0.60},
+    "gravel":  {"dry": 0.85, "rain": 0.75, "snow": 0.55},
+    "dirt":    {"dry": 0.80, "rain": 0.65, "snow": 0.50},
+    "snow":    {"dry": 0.45, "rain": 0.45, "snow": 0.45},
+    "ice":     {"dry": 0.25, "rain": 0.25, "snow": 0.25},
+    "grass":   {"dry": 0.55, "rain": 0.45, "snow": 0.40}
+  },
+  "tyre_class": {
+    "asphalt": "asphalt", "gravel": "loose", "dirt": "loose", "grass": "loose", "snow": "snow", "ice": "snow"
+  },
+  "weather_class": {
+    "clear": "dry", "cloudy": "dry", "fog": "dry", "dry": "dry", "rain": "rain", "snow": "snow"
+  }
+}

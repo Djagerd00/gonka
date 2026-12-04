@@ -1,0 +1,49 @@
+[gd_resource type="Resource" script_class="VehicleDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_def.gd" id="1_vdef"]
+
+[resource]
+script = ExtResource("1_vdef")
+id = "pico_city"
+display_name_key = "CAR_PICO_CITY"
+category = "street"
+price = 0
+unlock_level = 1
+mass_kg = 1100.0
+top_speed_kph = 160.0
+accel_0_100_s = 9.0
+engine_power = 220.0
+brake_force = 1.0
+drive = "FWD"
+gear_ratios = PackedFloat32Array(3.4, 2.05, 1.4, 1.05, 0.86)
+idle_rpm = 900.0
+redline_rpm = 6500.0
+nitro_efficiency = 1.0
+steering_max_deg = 35.0
+steering_speed = 1.0
+grip_front = 1.0
+grip_rear = 1.05
+stability = 0.75
+drift_assist = 0.6
+offroad_ability = 0.3
+suspension_stiffness = 1.8
+suspension_damping = 0.38
+ride_height = 0.3
+wheel_radius = 0.3
+wheel_width = 0.2
+wheelbase = 2.4
+track_width = 1.44
+mount_height = 0.0
+body_size = Vector3(1.62, 1.2, 3.6)
+body_center = Vector3(0, 0.25, 0)
+center_of_mass = Vector3(0, -0.2, -0.1)
+mesh_style = "hatch"
+body_shape = {}
+color_slots = PackedColorArray(0.96, 0.47, 0.22, 1, 0.12, 0.12, 0.14, 1)
+engine_sound_profile = {
+"cylinders": 4,
+"harmonics": [1.0, 0.5, 0.3, 0.18, 0.1],
+"lope": 0.08,
+"noise": 0.06,
+"volume": 1.0
+}
