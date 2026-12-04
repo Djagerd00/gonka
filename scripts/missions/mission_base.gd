@@ -225,7 +225,7 @@ func state() -> Dictionary:
 		"phase": phase, "mission_id": def.id, "run_id": run_id, "elapsed_ms": elapsed_ms,
 		"countdown_ms": countdown_left_ms, "paused": paused, "pause_left_ms": maxi(0, PAUSE_MAX_MS - pause_ms),
 		"team_next": _mode_team_next(), "paired_hold_ms": _mode_hold_ms(), "outcome": outcome, "players": players,
-		"obj": _mode_obj(), "obj_slot": _mode_obj_slot(),
+		"obj": _mode_obj(), "obj_slot": _mode_obj_slot(), "racers": _mode_racers(),
 	}
 
 
@@ -656,6 +656,11 @@ func _mode_obj() -> Vector3:
 ## Slot that has the object (rescue: the tow car), 255 = nobody.
 func _mode_obj_slot() -> int:
 	return 255
+
+
+## NPC racers for the wire: [{"d": metres along the road, "v": m/s}] (circuit, M7).
+func _mode_racers() -> Array:
+	return []
 
 
 ## Finishing position (circuit), 0 = not ranked.

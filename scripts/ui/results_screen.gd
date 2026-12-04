@@ -106,9 +106,13 @@ func _build() -> void:
 		if me:
 			mine = row
 		var nick := String(row["nickname"])
+		if int(row["slot"]) == 255:
+			nick = tr(nick)
 		var status := int(row["status"])
 		if status != Mission.Status.OK:
 			nick += " · " + tr("RESULTS_STATUS_%d" % status)
+		if int(row["slot"]) == 255:
+			nick += " · " + tr("RESULTS_NPC")
 		if int(row.get("place", 0)) > 0:
 			nick += " · " + tr("RESULTS_PLACE") % int(row["place"])
 		var color := UiTheme.ACCENT if me else UiTheme.TEXT

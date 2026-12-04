@@ -17,6 +17,8 @@ signal gave_up
 signal mission_changed
 signal mission_event(kind: int, slot: int, cp: int, ms: int)
 signal results_received(results: Dictionary)
+## M7: traffic delays changed (TrafficView re-reads `traffic_delays`).
+signal traffic_changed
 ## M4: a secret was found (credits 0 and duplicate = found before).
 signal secret_found(id: String, credits: int, duplicate: bool, saved: bool)
 
@@ -53,6 +55,10 @@ var mission := {}
 var mission_rx_ms := 0
 ## Last RESULTS message.
 var results := {}
+## M7: NPC traffic delays from the server {npc id: ms}.
+var traffic_delays := {}
+## Bytes received from the server (bandwidth budget, GDD §13.3).
+var rx_bytes := 0
 
 var _peer: ENetMultiplayerPeer
 var _attempt_started_ms := 0
@@ -77,6 +83,7 @@ func connect_to(p_host: String, p_port: int, p_params: Dictionary) -> Error:
 	clock.reset()
 	mission = {}
 	results = {}
+	traffic_delays = {}
 	var err := _open()
 	if err == OK:
 		status = Status.CONNECTING
@@ -202,7 +209,9 @@ func _process(_delta: float) -> void:
 	_server_dropped = false
 	_peer.poll()
 	while _peer != null and _peer.get_available_packet_count() > 0:
-		_handle(_peer.get_packet())
+		var pkt := _peer.get_packet()
+		rx_bytes += pkt.size() + 28 # + UDP/IP header
+		_handle(pkt)
 	if _server_dropped:
 		_server_dropped = false
 		_on_server_dropped()
@@ -372,6 +381,11 @@ func _handle(pkt: PackedByteArray) -> void:
 		NetProtocol.Msg.RESULTS:
 			results = m
 			results_received.emit(m)
+		NetProtocol.Msg.TRAFFIC:
+			var delays: Dictionary = m["delays"]
+			for id: int in delays:
+				traffic_delays[id] = int(delays[id])
+			traffic_changed.emit()
 		NetProtocol.Msg.SECRET:
 			secret_found.emit(String(m["id"]), int(m["credits"]), bool(m["duplicate"]), bool(m["saved"]))
 

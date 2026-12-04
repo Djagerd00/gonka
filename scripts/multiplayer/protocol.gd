@@ -7,7 +7,7 @@ extends RefCounted
 enum Msg {
 	JOIN = 1, STATE = 2, LEAVE = 3, PING = 4, READY = 5, START = 6, MISSION_CMD = 7, CAR = 8,
 	JOIN_OK = 129, JOIN_FAIL = 130, ROSTER = 131, SNAPSHOT = 132, PONG = 133, EVENT = 134, WORLD = 135, STARTED = 136,
-	MISSION = 137, MISSION_EVENT = 138, RESULTS = 139, SECRET = 140,
+	MISSION = 137, MISSION_EVENT = 138, RESULTS = 139, SECRET = 140, TRAFFIC = 141,
 }
 enum Fail { NONE = 0, BAD_VERSION = 1, BAD_TICKET = 2, ROOM_FULL = 3, NO_ROOM = 4, SERVER_FULL = 5, KICKED = 6, TIMEOUT = 7 }
 ## MISSION_GRID: the server puts the car on the start grid (same handling as CORRECTION).
@@ -17,7 +17,7 @@ enum MissionCmd { QUIT = 1, RETRY = 2, DISMISS = 3 }
 enum Flag { THROTTLE = 1, BRAKE = 2, NITRO = 4, DRIFT = 8, GROUNDED = 16, DAMAGE = 32, TELEPORT = 64, REVERSE = 128 }
 enum RoomState { LOBBY = 0, DRIVING = 1 }
 
-const VERSION := 4 # 4 = M6 modes (convoy, rescue);  2 = M3 missions, 3 = M4 delivery/circuit/secrets/garage
+const VERSION := 5 # 5 = M7 traffic, NPC racers;  4 = M6 modes (convoy, rescue);  2 = M3 missions, 3 = M4 delivery/circuit/secrets/garage
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 4
 const STATE_HZ := 20 # client -> server (GDD §13.2)
@@ -142,6 +142,10 @@ static func mission_state(st: Dictionary) -> PackedByteArray:
 	for p: Dictionary in players:
 		w.u8(int(p["slot"])).u8(int(p.get("next", 0))).u8(int(p.get("bits", 0))).u32(int(p.get("finish_ms", 0)))
 		w.u8(clampi(int(p.get("cargo", 255)), 0, 255))
+	var racers: Array = st.get("racers", [])
+	w.u8(racers.size())
+	for rd: Dictionary in racers:
+		w.u32(clampi(roundi(float(rd["d"]) * 100.0), 0, 0x7FFFFFFF)).u8(clampi(roundi(float(rd["v"]) * 3.6), 0, 255))
 	var obj: Vector3 = st.get("obj", Vector3.INF)
 	if obj == Vector3.INF:
 		w.u8(0)
@@ -157,6 +161,20 @@ static func _dm(v: float) -> int:
 
 static func _undm(v: int) -> float:
 	return float(v - 0x7FFFFFFF) / 10.0
+
+
+## Traffic delays (M7): {npc id: delay ms}. Only NPCs that a player held up.
+static func traffic(delays_ms: Dictionary) -> PackedByteArray:
+	var w := NetWriter.new().u8(Msg.TRAFFIC)
+	var n := mini(delays_ms.size(), 255)
+	w.u8(n)
+	var i := 0
+	for id: int in delays_ms:
+		if i >= n:
+			break
+		w.u16(id).u32(int(delays_ms[id]))
+		i += 1
+	return w.bytes()
 
 
 ## A secret was found: credits granted (0 if it was found before), flags 1 = duplicate, 2 = saved.
@@ -230,6 +248,12 @@ static func decode(data: PackedByteArray) -> Dictionary:
 			m["ms"] = r.u32()
 		Msg.RESULTS:
 			_read_results(r, m)
+		Msg.TRAFFIC:
+			var d := {}
+			for _i in r.u8():
+				var id := r.u16()
+				d[id] = r.u32()
+			m["delays"] = d
 		Msg.SECRET:
 			m["id"] = r.str8()
 			m["credits"] = r.u32()
@@ -309,6 +333,10 @@ static func _read_mission(r: NetReader, m: Dictionary) -> void:
 	for _i in n:
 		players.append({"slot": r.u8(), "next": r.u8(), "bits": r.u8(), "finish_ms": r.u32(), "cargo": r.u8()})
 	m["players"] = players
+	var racers: Array[Dictionary] = []
+	for _i in r.u8():
+		racers.append({"d": float(r.u32()) / 100.0, "v": float(r.u8()) / 3.6})
+	m["racers"] = racers
 	m["obj"] = Vector3.INF
 	m["obj_slot"] = 255
 	if r.u8() == 1:

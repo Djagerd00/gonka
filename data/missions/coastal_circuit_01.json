@@ -72,5 +72,11 @@
   "base_rep": 25,
   "rep_type": "street"
  },
- "laps": 3
+ "laps": 3,
+ "params": {
+  "npc_racers": 4,
+  "road": "circuit",
+  "start_d": 60,
+  "racer_top_kmh": 150
+ }
 }

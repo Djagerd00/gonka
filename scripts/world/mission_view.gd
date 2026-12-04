@@ -10,6 +10,9 @@ const COLOR_SPRINT := Color(0.25, 0.85, 0.85)
 const COLOR_PAIRED := Color(0.72, 0.45, 1.0)
 const COLOR_FINISH := Color(0.97, 0.97, 0.95)
 const GATE_HEIGHT := 5.0
+const RACER_CARS: Array[String] = ["zephyr_rs", "kestrel_gt", "fjord_wrx", "vela_sedan", "apex_v10"]
+const RACER_COLORS: Array[Color] = [Color(0.85, 0.15, 0.2), Color(0.15, 0.35, 0.9), Color(0.95, 0.75, 0.1),
+	Color(0.2, 0.7, 0.3), Color(0.6, 0.2, 0.75)]
 
 var net: NetClient
 var defs: Array[MissionDef] = []
@@ -20,11 +23,16 @@ var _gates: Array[Node3D] = []
 var _gate_key := ""
 var _wreck: Node3D
 var _rope: MeshInstance3D
+var _roads: RoadIndex
+## M7: NPC racers of a circuit (visual only, like ghosts: they do not collide).
+var _racers: Array[Node3D] = []
+var _racer_d: Array[float] = []
 
 
 func setup(p_net: NetClient, map_id: String) -> void:
 	net = p_net
 	defs = MissionRegistry.for_map(map_id)
+	_roads = MissionRegistry.roads_for(map_id)
 	for d in defs:
 		var marker := _make_start_marker(d)
 		add_child(marker)
@@ -87,6 +95,7 @@ func refresh() -> void:
 func _process(delta: float) -> void:
 	if net == null:
 		return
+	_update_racers(delta)
 	var obj: Vector3 = net.mission.get("obj", Vector3.INF)
 	var show := obj != Vector3.INF and net.mission_phase() == Mission.Phase.RUNNING
 	if not show:
@@ -118,11 +127,44 @@ func _process(delta: float) -> void:
 		im.surface_end()
 
 
-func _build_wreck() -> void:
-	var def := VehicleRegistry.get_def("vela_sedan")
-	_wreck = CarMeshGen.build_body(def, Color(0.45, 0.42, 0.4))
-	_wreck.name = "Wreck"
-	add_child(_wreck)
+## NPC racers: positions = server distance along the track, extrapolated by speed.
+func _update_racers(delta: float) -> void:
+	var list: Array = net.mission.get("racers", [])
+	var d := def_by_id(String(net.mission.get("mission_id", "")))
+	var phase := net.mission_phase()
+	var show := d != null and not list.is_empty() and _roads != null and (phase == Mission.Phase.COUNTDOWN
+		or phase == Mission.Phase.RUNNING or phase == Mission.Phase.FINISHING)
+	var line := _roads.road(String(d.params.get("road", ""))) if show else null
+	if line == null:
+		for r in _racers:
+			r.visible = false
+		return
+	var age := clampf(float(net.now_ms() - net.mission_rx_ms) / 1000.0, 0.0, 0.6)
+	while _racers.size() < list.size():
+		var k := _racers.size()
+		var model := _car_model(VehicleRegistry.get_def(RACER_CARS[k % RACER_CARS.size()]), RACER_COLORS[k % RACER_COLORS.size()])
+		model.name = "Racer_%d" % k
+		add_child(model)
+		_racers.append(model)
+		_racer_d.append(-1.0)
+	for k in _racers.size():
+		var model := _racers[k]
+		model.visible = k < list.size()
+		if not model.visible:
+			continue
+		var e: Dictionary = list[k]
+		var target := float(e["d"]) + float(e["v"]) * age
+		_racer_d[k] = target if _racer_d[k] < 0.0 or absf(_racer_d[k] - target) > 20.0 else lerpf(_racer_d[k], target,
+			clampf(delta * 8.0, 0.0, 1.0))
+		var h := line.heading_at(_racer_d[k])
+		var side := -MissionDef.GRID_SIDE if k % 2 == 0 else MissionDef.GRID_SIDE
+		var p := line.point_at(_racer_d[k]) + h.cross(Vector3.UP).normalized() * side
+		model.global_transform = Transform3D(Basis.looking_at(h, Vector3.UP), p + Vector3.UP * 0.45)
+
+
+## A car body with four wheels (no physics).
+static func _car_model(def: VehicleDef, color: Color) -> Node3D:
+	var root := CarMeshGen.build_body(def, color)
 	var wm := CarMeshGen.wheel_mesh(def.wheel_radius, def.wheel_width)
 	for i in 4:
 		var w := MeshInstance3D.new()
@@ -131,7 +173,14 @@ func _build_wreck() -> void:
 		w.position = Vector3(side * def.track_width * 0.5, def.wheel_radius - def.ride_height, (-1.0 if i < 2 else 1.0) * def.wheelbase * 0.5)
 		if side < 0.0:
 			w.rotation_degrees.y = 180.0
-		_wreck.add_child(w)
+		root.add_child(w)
+	return root
+
+
+func _build_wreck() -> void:
+	_wreck = _car_model(VehicleRegistry.get_def("vela_sedan"), Color(0.45, 0.42, 0.4))
+	_wreck.name = "Wreck"
+	add_child(_wreck)
 	var warn := _label(tr("MISSION_WRECK"), Vector3(0, 3.2, 0), Color(1.0, 0.6, 0.3))
 	_wreck.add_child(warn)
 	_rope = MeshInstance3D.new()

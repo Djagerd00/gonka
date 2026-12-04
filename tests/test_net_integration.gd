@@ -115,3 +115,53 @@ func test_full_room_and_bad_version_are_refused() -> void:
 	server.stop()
 	server.queue_free()
 	await get_tree().process_frame
+
+
+## GDD §13.3: < 10 KB/s per client with 4 players driving on the region (snapshots,
+## mission state, weather, traffic delays). Measured over the server clock.
+func test_bandwidth_four_players_under_10kbps() -> void:
+	var server := NetServer.new()
+	add_child(server)
+	check_eq(server.start_server(PORT + 2), OK, "server listens")
+	var clients: Array[NetClient] = []
+	for i in 4:
+		var c := NetClient.new()
+		add_child(c)
+		c.connect_to("127.0.0.1", PORT + 2, {"identity": "dev-bw%d" % i, "nickname": "P%d" % i, "room_code": "BW0001",
+			"car_id": "pico_city", "color": Color.RED})
+		clients.append(c)
+		await _until(func() -> bool: return c.status != NetClient.Status.CONNECTING, 3000)
+	check(clients.all(func(c: NetClient) -> bool: return c.is_in_room()), "four players in the room")
+	clients[0].send_start("region")
+	check(await _until(func() -> bool: return clients.all(func(c: NetClient) -> bool:
+		return c.room_state == NetProtocol.RoomState.DRIVING)), "driving on the region")
+	var road := MissionRegistry.roads_for("region").road("coast_hwy")
+	var d := [200.0, 215.0, 230.0, 245.0]
+	var seq := [0, 0, 0, 0]
+	for c in clients:
+		c.rx_bytes = 0
+	var t0 := server.server_ms()
+	for frame in 600: # 10 s of server clock at 60 fps
+		if frame % 3 == 0:
+			for i in 4:
+				d[i] += 1.0 # 20 m/s
+				var st := NetCarState.new()
+				st.position = road.point_at(d[i]) + Vector3.UP * 0.5
+				st.speed_kmh = 72.0
+				seq[i] = (int(seq[i]) + 1) & 0xFFFF
+				st.seq = seq[i]
+				clients[i].send_state(st)
+		await get_tree().process_frame
+	var secs := float(server.server_ms() - t0) / 1000.0
+	check(secs > 5.0, "measured over %.1f s of server time" % secs)
+	for i in 4:
+		var rate := float(clients[i].rx_bytes) / secs
+		Log.info("test", "bandwidth: client %d receives %.0f B/s" % [i, rate])
+		check(rate < 10240.0, "client %d receives %.0f B/s (< 10 KB/s)" % [i, rate])
+		check(clients[i].remote.size() == 3, "client %d sees the other three cars" % i)
+	for c in clients:
+		c.close()
+		c.queue_free()
+	server.stop()
+	server.queue_free()
+	await get_tree().process_frame

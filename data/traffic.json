@@ -1,0 +1,17 @@
+{
+ "_doc": "GDD §9.1 traffic. Every road gets this many NPCs per km (closed roads loop, open roads drive to the end and turn back). Positions are a function of server time + a per-NPC delay the server adds while a player blocks the way, so only delays go over the network.",
+ "seed": 77,
+ "per_km": {"asphalt": 5.0, "gravel": 2.5, "dirt": 1.5, "snow": 2.5, "ice": 0.0},
+ "skip_roads": ["circuit", "forest_loop", "ice_lake"],
+ "kinds": {
+  "car":   {"weight": 5, "speed": [0.75, 0.95], "length": 4.2, "width": 1.8, "height": 1.4},
+  "van":   {"weight": 2, "speed": [0.7, 0.85], "length": 5.0, "width": 2.0, "height": 2.2},
+  "truck": {"weight": 1, "speed": [0.6, 0.75], "length": 7.5, "width": 2.4, "height": 3.0},
+  "bus":   {"weight": 1, "speed": [0.6, 0.7], "length": 10.0, "width": 2.5, "height": 3.0}
+ },
+ "lane_offset": 2.3,
+ "default_limit_kmh": 60,
+ "active_radius": 200,
+ "max_active": {"low": 6, "medium": 12, "high": 12},
+ "look_ahead": 15
+}

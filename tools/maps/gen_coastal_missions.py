@@ -67,7 +67,8 @@ def main():
             [("town_loop", 120, 443, 108), ("hill_road", 0, 250, 125)], (1, 4), 1, 240, 70, 18, "delivery",
             speed=16.0, extra={"cargo": "big"})
     mission("coastal_circuit_01", "circuit", "MISSION_COASTAL_CIRCUIT_01", {"road": "circuit", "d": 60},
-            [("circuit", 60, 1078, 102)], (1, 4), 2, 300, 100, 25, "street", speed=25.0, laps=3)
+            [("circuit", 60, 1078, 102)], (1, 4), 2, 300, 100, 25, "street", speed=25.0, laps=3,
+            extra={"params": {"npc_racers": 4, "road": "circuit", "start_d": 60, "racer_top_kmh": 150}})
 
 
 if __name__ == "__main__":

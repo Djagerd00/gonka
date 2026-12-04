@@ -22,6 +22,7 @@ const REWARD_TIMEOUT_S := 4.0
 ## Top speed allowance of a fully tuned car (GDD §6.5: engine 5 = +10 %, sport tyres
 ## +3 km/h, transmission slider up to +3 %), so tuning never looks like cheating.
 const TUNED_TOP := 1.16
+const TRAFFIC_INTERVAL := 0.1
 const DAY_LENGTH_S := 1200.0 # GDD §5.3: 24 game hours = 20 real minutes
 
 var port := NetProtocol.DEFAULT_PORT
@@ -35,6 +36,9 @@ var public_host := "127.0.0.1"
 var allow_direct := true
 var rooms := {} # code -> NetRoom
 var directors := {} # code -> MissionDirector (rooms that are driving)
+var traffic := {} # code -> TrafficSim (rooms that are driving, M7)
+## Bytes sent to each peer (bandwidth budget, GDD §13.3).
+var tx_bytes := {}
 ## Anti-farm memory when there is no lobby to remember it.
 var farm := Rewards.FarmTracker.new()
 
@@ -45,6 +49,7 @@ var _verifying := {} # peer_id -> true while the lobby checks the ticket
 var _snap_acc := 0.0
 var _hb_acc := 0.0
 var _world_acc := 0.0
+var _traffic_acc := 0.0
 var _clock_ms := 0.0
 var _mission_sent_ms := {} # room code -> server ms of the last mission state
 
@@ -100,6 +105,10 @@ func _process(delta: float) -> void:
 	var now := server_ms()
 	_tick_rooms(now)
 	_tick_missions(now)
+	_traffic_acc += delta
+	if _traffic_acc >= TRAFFIC_INTERVAL:
+		_tick_traffic(now, _traffic_acc)
+		_traffic_acc = 0.0
 	_kick_silent_peers(now)
 	_snap_acc += delta
 	if _snap_acc >= SNAPSHOT_INTERVAL:
@@ -172,6 +181,7 @@ func _handle(from: int, pkt: PackedByteArray) -> void:
 			if room.start(from, String(m["map_id"])):
 				Log.info("net", "room %s: drive started on %s" % [room.code, room.map_id])
 				directors[room.code] = MissionDirector.new(room, room.map_id)
+				traffic[room.code] = TrafficSim.new(TrafficPlan.for_map(room.map_id))
 				_broadcast(room, NetProtocol.started(room.map_id), true)
 		NetProtocol.Msg.CAR:
 			_on_car(room, from, String(m["car_id"]))
@@ -247,6 +257,9 @@ func _admit(peer_id: int, identity: String, nickname: String, car_id: String, co
 			_send(peer_id, NetProtocol.mission_state(dir.state()), true)
 			if dir.run != null and dir.run.phase == Mission.Phase.RESULTS:
 				_send(peer_id, NetProtocol.results(dir.run.results), true)
+		var sim: TrafficSim = traffic.get(code)
+		if sim != null and not sim.delays.is_empty():
+			_send(peer_id, NetProtocol.traffic(sim.all_delays_ms()), true)
 	if resume:
 		_broadcast(room, NetProtocol.event(NetProtocol.Event.PLAYER_BACK, slot.id), true)
 	Log.info("net", "room %s: %s %s slot %d (peer %d)" % [code, nick, "resumed" if resume else "joined", slot.id, peer_id])
@@ -312,6 +325,7 @@ func _tick_rooms(now: int) -> void:
 		if room.closed:
 			rooms.erase(code)
 			directors.erase(code)
+			traffic.erase(code)
 			_mission_sent_ms.erase(code)
 			Log.info("net", "room %s closed (empty for %d s)" % [code, NetProtocol.EMPTY_ROOM_CLOSE_MS / 1000])
 			room_closed.emit(code)
@@ -344,6 +358,24 @@ func _send_world(now: int) -> void:
 		_broadcast(room, NetProtocol.world(now, hours, WeatherCycle.at(t, room.code.hash())), true)
 
 
+## Traffic (GDD §9.1): NPCs stop behind players; changed delays go to the room.
+func _tick_traffic(now: int, dt: float) -> void:
+	for code: String in traffic.keys():
+		var room: NetRoom = rooms.get(code)
+		if room == null:
+			traffic.erase(code)
+			continue
+		var sim: TrafficSim = traffic[code]
+		var players: Array = []
+		for s in room.slots:
+			if s.connected() and s.last_state != null:
+				players.append(s.last_state.position)
+		sim.tick(players, float(now) / 1000.0, dt)
+		var changed := sim.drain()
+		if not changed.is_empty():
+			_broadcast(room, NetProtocol.traffic(changed), true)
+
+
 func _broadcast(room: NetRoom, bytes: PackedByteArray, reliable: bool) -> void:
 	for peer_id in room.connected_peers():
 		_send(peer_id, bytes, reliable)
@@ -355,6 +387,7 @@ func _send(peer_id: int, bytes: PackedByteArray, reliable: bool) -> void:
 	var p := _peer.get_peer(peer_id)
 	if p == null or p.get_state() != ENetPacketPeer.STATE_CONNECTED:
 		return # disconnecting: ENet would complain "max channels: 0"
+	tx_bytes[peer_id] = int(tx_bytes.get(peer_id, 0)) + bytes.size() + 28
 	_peer.set_target_peer(peer_id)
 	_peer.transfer_channel = 0
 	_peer.transfer_mode = (MultiplayerPeer.TRANSFER_MODE_RELIABLE if reliable

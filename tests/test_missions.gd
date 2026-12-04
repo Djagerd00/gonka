@@ -517,6 +517,38 @@ func test_circuit_laps_and_places() -> void:
 	check_eq(places, {"Ann": 1, "Bob": 2}, "the faster car wins")
 
 
+func test_circuit_with_npc_racers_ranks_everyone() -> void:
+	var line := MissionRegistry.roads_for("test_track").road("loop")
+	var cps := []
+	for k in range(1, 8):
+		cps.append({"road": "loop", "d": snappedf(fposmod(110.0 + line.length * float(k) / 7.0, line.length), 0.1), "radius": 12})
+	var def := _loop_def("circuit", {"laps": 2, "checkpoints": cps, "time_limit_s": 400,
+		"params": {"npc_racers": 3, "road": "loop", "start_d": 110, "racer_top_kmh": 120}})
+	var h := _solo(def, 32.0)
+	var circuit := h.dir.run as MissionCircuit
+	check_eq(circuit.racers.size(), 3, "three racers on the grid")
+	var st := h.dir.state()
+	check_eq((st["racers"] as Array).size(), 3, "racers in the mission state")
+	var decoded := NetProtocol.decode(NetProtocol.mission_state(st))
+	check_eq((decoded["racers"] as Array).size(), 3, "racers on the wire")
+	h.run_until(func() -> bool: return circuit.elapsed_ms > 5000, 400)
+	check(circuit.racers[0].d > 110.0, "racers drive (%.0f m)" % circuit.racers[0].d)
+	check(h.run_until(func() -> bool: return not h.results.is_empty(), 6000), "results")
+	var rows: Array = h.results["rows"]
+	check_eq(rows.size(), 4, "the player and three racers")
+	var places := []
+	for row: Dictionary in rows:
+		places.append(int(row["place"]))
+	places.sort()
+	check_eq(places, [1, 2, 3, 4], "unique places")
+	check_eq(int(rows[0]["place"]), 1, "rows sorted by place")
+	for row: Dictionary in rows:
+		if int(row["slot"]) == 255:
+			check_eq(int(row["credits"]), 0, "racers get nothing")
+	var r := NetProtocol.decode(NetProtocol.results(h.results))
+	check_eq((r["rows"] as Array).size(), 4, "results with racers on the wire")
+
+
 func test_secret_found_once_per_player() -> void:
 	var h := Harness.new()
 	var keep: Array[MissionDef] = []

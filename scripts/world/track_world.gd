@@ -25,6 +25,7 @@ var online := false
 var sync: NetCarSync
 ## Missions (M3, online only): world markers, HUD part, results screen.
 var mission_view: MissionView
+var traffic_view: TrafficView
 var mission_hud: MissionHud
 var results: ResultsScreen
 var secrets_view: SecretsView
@@ -75,6 +76,7 @@ func _ready() -> void:
 	_spawn_player()
 	_build_ui()
 	_build_gates()
+	_build_traffic()
 	weather = WeatherController.new()
 	weather.name = "Weather"
 	add_child(weather)
@@ -262,6 +264,8 @@ func _swap_car(car_id: String) -> void:
 		Game.net.send_car(car_id)
 	if mission_hud != null:
 		mission_hud.car = car
+	if traffic_view != null:
+		traffic_view.target = car
 	if secrets_view != null:
 		secrets_view.set_car(car)
 	if weather != null:
@@ -271,6 +275,20 @@ func _swap_car(car_id: String) -> void:
 
 ## Zone gates (GDD §10.1: Forest from level 3, Mountain from level 8). A boom across the
 ## road while the profile level is too low; without a lobby profile everything is open.
+## GDD §9.1: NPC traffic on the map's roads (not on the race tracks).
+func _build_traffic() -> void:
+	if car == null or map.get("roads", []).is_empty():
+		return
+	var map_id := String(map.get("id", ""))
+	var plan := TrafficPlan.for_map(map_id)
+	if plan.npcs.is_empty():
+		return
+	traffic_view = TrafficView.new()
+	traffic_view.name = "Traffic"
+	add_child(traffic_view)
+	traffic_view.setup(plan, car, Game.net if online else null)
+
+
 func _build_gates() -> void:
 	var level := 99
 	if Game.profile != null and not Game.profile.profile.is_empty():
@@ -680,6 +698,8 @@ func _apply_quality(profile_name: String) -> void:
 		var count := m.multimesh.instance_count
 		m.multimesh.visible_instance_count = int(float(count) * density)
 		m.visibility_range_end = view
+	if traffic_view != null:
+		traffic_view.set_quality(profile_name)
 	Events.quality_applied.emit(profile_name)
 	Log.info("world", "quality %s applied (view %.0f m)" % [profile_name, view])
 
