@@ -40,3 +40,15 @@ func test_garage_stat_bars_differ() -> void:
 		check_eq(v.size(), 5, "five bars (GDD §6.2)")
 		seen[str(v)] = true
 	check_eq(seen.size(), VehicleRegistry.all().size(), "every car looks different on the bars")
+
+
+func test_tuning_prices_match_the_lobby() -> void:
+	var cat: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://server/lobby/catalog.json"))
+	var local: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/tuning.json"))
+	var lobby_t: Dictionary = cat.get("tuning", {})
+	check_eq(JSON.stringify(lobby_t.get("parts")), JSON.stringify(local.get("parts")), "part prices (GDD §6.5: 800/600/700 x L^2)")
+	check_eq(JSON.stringify(lobby_t.get("tyres")), JSON.stringify(local.get("tyres")), "tyre price and kinds")
+	check_eq(int(lobby_t.get("rims", 0)), int(local.get("rims", -1)), "rim styles")
+	check_eq(int(local["parts"]["engine"]["base"]), 800, "engine base price")
+	check_eq((local.get("palette", []) as Array).size(), 16, "palette of 16 colours (GDD §6.6)")
+	check_eq(CarMeshGen.RIMS.size(), int(local["rims"]), "every rim style has a mesh")

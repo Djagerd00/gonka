@@ -74,3 +74,48 @@ def test_secret_reward_is_listed_and_paid_once(env):
     assert first["applied"]["credits"] == 250 and again["duplicate"] is True
     p = lobby.get_profile(token)
     assert p["secrets"] == ["sec_beach"] and p["credits"] == 250
+
+
+def test_tuning_levels_in_order_and_priced(env):
+    lobby, token, pid = env
+    _give(lobby, pid, 10000)
+    p = lobby.tune_car(token, "pico_city", "engine", 1)
+    assert p["credits"] == 10000 - 800
+    with pytest.raises(LobbyError) as e:
+        lobby.tune_car(token, "pico_city", "engine", 3)  # must buy level 2 first
+    assert e.value.code == "bad_level"
+    p = lobby.tune_car(token, "pico_city", "engine", 2)
+    assert p["credits"] == 10000 - 800 - 3200
+    car = next(c for c in p["cars"] if c["id"] == "pico_city")
+    assert car["tuning"]["engine"] == 2
+    with pytest.raises(LobbyError) as e:
+        lobby.tune_car(token, "pico_city", "engine", 3)  # 7200 > 6000 left
+    assert e.value.code == "not_enough_credits"
+    with pytest.raises(LobbyError):
+        lobby.tune_car(token, "vela_sedan", "engine", 1)  # not owned
+    with pytest.raises(LobbyError):
+        lobby.tune_car(token, "pico_city", "turbo", 1)
+
+
+def test_tyres_bias_and_paint(env):
+    lobby, token, pid = env
+    _give(lobby, pid, 2000)
+    p = lobby.tune_car(token, "pico_city", "tyre", "rally")
+    assert p["credits"] == 500
+    with pytest.raises(LobbyError) as e:
+        lobby.tune_car(token, "pico_city", "tyre", "rally")
+    assert e.value.code == "already_fitted"
+    with pytest.raises(LobbyError):
+        lobby.tune_car(token, "pico_city", "tyre", "slicks")
+    p = lobby.tune_car(token, "pico_city", "bias", 0.5)
+    assert next(c for c in p["cars"] if c["id"] == "pico_city")["tuning"]["bias"] == 0.5
+    with pytest.raises(LobbyError):
+        lobby.tune_car(token, "pico_city", "bias", 3)
+    p = lobby.paint_car(token, "pico_city", "#3A86D8", 2)
+    car = next(c for c in p["cars"] if c["id"] == "pico_city")
+    assert car["paint"] == "#3a86d8" and car["rims"] == 2 and p["credits"] == 500
+    for bad in ("red", "#12345"):
+        with pytest.raises(LobbyError):
+            lobby.paint_car(token, "pico_city", bad, 0)
+    with pytest.raises(LobbyError):
+        lobby.paint_car(token, "pico_city", "#ffffff", 9)

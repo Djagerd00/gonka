@@ -245,3 +245,26 @@ MAP_HINT,"Нажмите на задание или место, чтобы от�
 MAP_MARKED,Отмечено: %s
 PAUSE_MAP,Карта
 WAYPOINT_REACHED,Вы на месте
+GARAGE_TAB_CAR,Машина
+GARAGE_TAB_TUNING,Тюнинг
+GARAGE_TAB_PAINT,Цвет
+TUNE_ENGINE,Двигатель
+TUNE_SUSPENSION,Подвеска
+TUNE_TRANSMISSION,Трансмиссия
+TUNE_UPGRADE,Улучшить: %d Cr
+TUNE_BIAS_ACCEL,Разгон
+TUNE_BIAS_SPEED,Скорость
+TUNE_TYRES,Шины (%d Cr за комплект):
+TYRE_ROAD,Дорожные
+TYRE_SPORT,Спорт
+TYRE_RALLY,Ралли
+TYRE_OFFROAD,Внедорожные
+PAINT_RIMS,Диски:
+RIMS_0,Классика
+RIMS_1,Чёрные
+RIMS_2,Золото
+RIMS_3,Сетка
+GARAGE_DONE_TUNE,Готово — машина стала лучше
+GARAGE_DONE_PAINT,Покрасили!
+GARAGE_ERR_BAD_LEVEL,Сначала предыдущий уровень
+GARAGE_ERR_ALREADY_FITTED,Эти шины уже стоят

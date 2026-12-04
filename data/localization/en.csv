@@ -245,3 +245,26 @@ MAP_HINT,Tap a mission or a place to mark it — the arrow will point the way
 MAP_MARKED,Marked: %s
 PAUSE_MAP,Map
 WAYPOINT_REACHED,You have arrived
+GARAGE_TAB_CAR,Car
+GARAGE_TAB_TUNING,Tuning
+GARAGE_TAB_PAINT,Paint
+TUNE_ENGINE,Engine
+TUNE_SUSPENSION,Suspension
+TUNE_TRANSMISSION,Transmission
+TUNE_UPGRADE,Upgrade: %d Cr
+TUNE_BIAS_ACCEL,Acceleration
+TUNE_BIAS_SPEED,Top speed
+TUNE_TYRES,Tyres (%d Cr per set):
+TYRE_ROAD,Road
+TYRE_SPORT,Sport
+TYRE_RALLY,Rally
+TYRE_OFFROAD,Off-road
+PAINT_RIMS,Rims:
+RIMS_0,Classic
+RIMS_1,Black
+RIMS_2,Gold
+RIMS_3,Mesh
+GARAGE_DONE_TUNE,Done — the car is better now
+GARAGE_DONE_PAINT,Painted!
+GARAGE_ERR_BAD_LEVEL,Buy the previous level first
+GARAGE_ERR_ALREADY_FITTED,These tyres are already fitted

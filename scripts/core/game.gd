@@ -3,7 +3,7 @@ extends Node
 ## the long-lived online objects (NetClient, ProfileClient, optional LAN NetServer),
 ## which must survive scene changes.
 
-const VERSION := "0.4.0-m4"
+const VERSION := "0.5.0-m5"
 const SCENE_MENU := "res://scenes/ui/main_menu.tscn"
 const SCENE_TEST_TRACK := "res://scenes/world/test_track.tscn"
 ## The drive world (M4): one scene, the map comes from world_map.
@@ -112,8 +112,24 @@ func set_selected_car(car_id: String) -> void:
 
 
 func car_color() -> Color:
-	var def := VehicleRegistry.get_def(selected_car_id)
-	return def.color_slots[0] if def != null and def.color_slots.size() > 0 else Color.WHITE
+	return Color(car_setup(selected_car_id)["paint"])
+
+
+## CarFactory options for a car of this player: tuning, paint and rims from the lobby
+## profile (M5), stock values otherwise.
+func car_setup(car_id: String) -> Dictionary:
+	var def := VehicleRegistry.get_def(car_id)
+	var paint := def.color_slots[0] if def != null and def.color_slots.size() > 0 else Color.WHITE
+	var out := {"tuning": {}, "paint": paint, "rims": 0}
+	if profile == null:
+		return out
+	for c: Dictionary in profile.profile.get("cars", []):
+		if String(c.get("id", "")) == car_id:
+			out["tuning"] = c.get("tuning", {})
+			if String(c.get("paint", "")).begins_with("#"):
+				out["paint"] = Color(String(c["paint"]))
+			out["rims"] = int(c.get("rims", 0))
+	return out
 
 
 ## Connects the NetClient; the caller listens to net.joined / net.join_failed.

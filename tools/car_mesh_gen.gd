@@ -58,9 +58,19 @@ static func set_paint(body: Node3D, paint: Color) -> void:
 		mat.albedo_color = paint
 
 
-## Shared wheel mesh (tyre + hub cap on +X). Cached per size.
-static func wheel_mesh(radius: float, width: float) -> ArrayMesh:
-	var key := "%.3f|%.3f" % [radius, width]
+## Rim styles (GDD §6.6: 4 kinds): [spokes, hub colour, spoke colour, cap share].
+const RIMS := [
+	[5, Color(0.75, 0.77, 0.8), Color(0.45, 0.47, 0.5), 0.58],
+	[8, Color(0.15, 0.15, 0.17), Color(0.35, 0.35, 0.38), 0.62],
+	[3, Color(0.85, 0.7, 0.3), Color(0.6, 0.48, 0.2), 0.55],
+	[10, Color(0.92, 0.92, 0.95), Color(0.7, 0.72, 0.76), 0.66],
+]
+
+
+## Shared wheel mesh (tyre + hub cap on +X). Cached per size and rim style.
+static func wheel_mesh(radius: float, width: float, rims: int = 0) -> ArrayMesh:
+	var rim: Array = RIMS[clampi(rims, 0, RIMS.size() - 1)]
+	var key := "%.3f|%.3f|%d" % [radius, width, rims]
 	if _wheel_cache.has(key):
 		var cached: ArrayMesh = _wheel_cache[key]
 		return cached
@@ -69,12 +79,13 @@ static func wheel_mesh(radius: float, width: float) -> ArrayMesh:
 	MeshKit.cylinder_x(st, Vector3.ZERO, radius, width * 0.5, 12, TYRE, TYRE)
 	MeshKit.commit(st, mesh, MeshKit.material(Color.WHITE, true, 0.9))
 	var hub := _st()
-	MeshKit.cylinder_x(hub, Vector3(width * 0.5 + 0.005, 0.0, 0.0), radius * 0.58, 0.012, 10, HUB, HUB)
-	# five spokes as small boxes for a readable spin
-	for k in 5:
-		var t := TAU * float(k) / 5.0
+	MeshKit.cylinder_x(hub, Vector3(width * 0.5 + 0.005, 0.0, 0.0), radius * float(rim[3]), 0.012, 10, rim[1], rim[1])
+	# spokes as small boxes for a readable spin
+	var spokes := int(rim[0])
+	for k in spokes:
+		var t := TAU * float(k) / float(spokes)
 		var c := Vector3(width * 0.5 + 0.02, cos(t) * radius * 0.3, sin(t) * radius * 0.3)
-		MeshKit.box(hub, c, Vector3(0.02, radius * 0.16, radius * 0.16), Color(0.45, 0.47, 0.5))
+		MeshKit.box(hub, c, Vector3(0.02, radius * 0.16, radius * 0.12), rim[2])
 	var hub_mat := MeshKit.material(Color.WHITE, true, 0.35)
 	hub_mat.metallic = 0.6
 	MeshKit.commit(hub, mesh, hub_mat)

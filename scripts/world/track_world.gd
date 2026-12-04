@@ -232,7 +232,7 @@ func _swap_car(car_id: String) -> void:
 		return
 	var xf := car.global_transform
 	var old := car
-	car = CarFactory.create(def, {"audio": true})
+	car = CarFactory.create(def, Game.car_setup(def.id).merged({"audio": true}))
 	add_child(car)
 	car.reset_requested.connect(respawn)
 	car.global_transform = Transform3D(xf.basis, xf.origin + Vector3.UP * 0.5)
@@ -340,7 +340,7 @@ func _spawn_player() -> void:
 			Log.error("world", "no vehicles in resources/vehicles")
 			return
 		def = all[0]
-	car = CarFactory.create(def, {"audio": true})
+	car = CarFactory.create(def, Game.car_setup(def.id).merged({"audio": true}))
 	add_child(car)
 	car.reset_requested.connect(respawn)
 	car.global_transform = _spawn_transform()

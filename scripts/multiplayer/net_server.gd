@@ -19,6 +19,9 @@ const WORLD_INTERVAL := 5.0 # GDD §13.2
 const MISSION_RESEND_MS := 2000 # GDD §13.2: mission state on change + every 2 s
 const MAX_ROOMS := 8
 const REWARD_TIMEOUT_S := 4.0
+## Top speed allowance of a fully tuned car (GDD §6.5: engine 5 = +10 %, sport tyres
+## +3 km/h, transmission slider up to +3 %), so tuning never looks like cheating.
+const TUNED_TOP := 1.16
 const DAY_LENGTH_S := 1200.0 # GDD §5.3: 24 game hours = 20 real minutes
 
 var port := NetProtocol.DEFAULT_PORT
@@ -220,7 +223,7 @@ func _admit(peer_id: int, identity: String, nickname: String, car_id: String, co
 	if def == null:
 		car_id = "pico_city"
 		def = VehicleRegistry.get_def(car_id)
-	var top := def.top_speed_kph * 1.1 if def != null else 250.0 # +10%: tuning/tyres
+	var top := def.top_speed_kph * TUNED_TOP if def != null else 250.0
 	var nick := nickname.strip_edges().left(16)
 	if nick == "":
 		nick = "Player"
@@ -369,7 +372,7 @@ func _on_car(room: NetRoom, from: int, car_id: String) -> void:
 	if dir != null and dir.run != null and dir.run.member_by_slot(slot.id) != null \
 			and dir.run.phase in [Mission.Phase.COUNTDOWN, Mission.Phase.RUNNING]:
 		return # not in the middle of a mission
-	var top := def.top_speed_kph * 1.1
+	var top := def.top_speed_kph * TUNED_TOP
 	if lobby_url == "" or not slot.identity.begins_with("p:"):
 		room.change_car(from, car_id, top)
 		return

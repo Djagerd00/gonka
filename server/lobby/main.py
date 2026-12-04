@@ -45,6 +45,18 @@ class CarIn(BaseModel):
     car_id: str = Field(min_length=1, max_length=32)
 
 
+class TuneIn(BaseModel):
+    car_id: str = Field(min_length=1, max_length=32)
+    part: str = Field(min_length=1, max_length=20)
+    value: int | float | str
+
+
+class PaintIn(BaseModel):
+    car_id: str = Field(min_length=1, max_length=32)
+    color: str = Field(min_length=7, max_length=7)
+    rims: int = Field(default=0, ge=0, le=16)
+
+
 class OwnsIn(BaseModel):
     profile_id: str = Field(min_length=1, max_length=64)
     car_id: str = Field(min_length=1, max_length=32)
@@ -134,6 +146,14 @@ def create_app(config: Config | None = None) -> FastAPI:
     @app.post("/v1/garage/select")
     def garage_select(body: CarIn, token: str = Depends(bearer)) -> dict:
         return lobby.select_car(token, body.car_id)
+
+    @app.post("/v1/garage/tune")
+    def garage_tune(body: TuneIn, token: str = Depends(bearer)) -> dict:
+        return lobby.tune_car(token, body.car_id, body.part, body.value)
+
+    @app.post("/v1/garage/paint")
+    def garage_paint(body: PaintIn, token: str = Depends(bearer)) -> dict:
+        return lobby.paint_car(token, body.car_id, body.color, body.rims)
 
     @app.post("/internal/owns", dependencies=[Depends(server_auth)])
     def owns(body: OwnsIn) -> dict:

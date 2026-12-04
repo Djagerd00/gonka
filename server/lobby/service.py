@@ -392,6 +392,68 @@ class Lobby:
 
         return self._garage_tx(token, change)
 
+    # --- tuning and looks (M5, GDD §6.5-6.6) -------------------------------------------
+
+    def tune_car(self, token: str, car_id: str, part: str, value) -> dict:
+        """Buys the next level of a part (engine/suspension/transmission), a tyre set,
+        or sets the free transmission slider (bias -1..1). Prices from catalog.json."""
+        self._catalog_car(car_id)
+        tuning_cat = self.catalog.get("tuning", {})
+
+        def change(data: dict) -> None:
+            car = next((c for c in data["cars"] if c.get("id") == car_id), None)
+            if car is None:
+                raise LobbyError(403, "car_not_owned")
+            tuning = car.setdefault("tuning", {})
+            if part in tuning_cat.get("parts", {}):
+                spec = tuning_cat["parts"][part]
+                level = int(value)
+                current = int(tuning.get(part, 0))
+                if level != current + 1 or level > int(spec["max"]):
+                    raise LobbyError(400, "bad_level")
+                price = int(spec["base"]) * level * level
+                if int(data.get("credits", 0)) < price:
+                    raise LobbyError(402, "not_enough_credits")
+                data["credits"] = int(data["credits"]) - price
+                tuning[part] = level
+            elif part == "tyre":
+                kinds = tuning_cat.get("tyres", {}).get("kinds", [])
+                if value not in kinds:
+                    raise LobbyError(400, "bad_tyre")
+                if tuning.get("tyre", "road") == value:
+                    raise LobbyError(409, "already_fitted")
+                price = int(tuning_cat.get("tyres", {}).get("price", 1500))
+                if int(data.get("credits", 0)) < price:
+                    raise LobbyError(402, "not_enough_credits")
+                data["credits"] = int(data["credits"]) - price
+                tuning["tyre"] = value
+            elif part == "bias":
+                b = float(value)
+                if not -1.0 <= b <= 1.0:
+                    raise LobbyError(400, "bad_bias")
+                tuning["bias"] = round(b, 2)
+            else:
+                raise LobbyError(400, "bad_part")
+
+        return self._garage_tx(token, change)
+
+    def paint_car(self, token: str, car_id: str, color: str, rims: int) -> dict:
+        """Free looks (GDD §6.6): body colour (#rrggbb) and one of the rim styles."""
+        self._catalog_car(car_id)
+        if not re.match(r"^#[0-9a-fA-F]{6}$", color or ""):
+            raise LobbyError(400, "bad_color")
+        if not 0 <= int(rims) < int(self.catalog.get("tuning", {}).get("rims", 4)):
+            raise LobbyError(400, "bad_rims")
+
+        def change(data: dict) -> None:
+            car = next((c for c in data["cars"] if c.get("id") == car_id), None)
+            if car is None:
+                raise LobbyError(403, "car_not_owned")
+            car["paint"] = color.lower()
+            car["rims"] = int(rims)
+
+        return self._garage_tx(token, change)
+
     def owns_car(self, profile_id: str, car_id: str) -> bool:
         with self.db.tx() as c:
             row = c.execute("SELECT data FROM profiles WHERE id = ?", (profile_id,)).fetchone()

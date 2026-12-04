@@ -188,3 +188,46 @@ func test_ninety_degree_corner_40_60_kmh() -> void:
 			check(float(r["min_up"]) > 0.85, "%s: body tilted too far (up.y %.2f)" % [tag, float(r["min_up"])])
 			check(float(r["max_slip"]) < 25.0, "%s: spun (slip %.1f deg)" % [tag, float(r["max_slip"])])
 			check(float(r["end_kmh"]) > float(kmh) * 0.6, "%s: scrubbed too much speed (%.0f)" % [tag, float(r["end_kmh"])])
+
+
+## Time to 100 km/h and speed after 40 s for a car with the given tuning (M5 acceptance:
+## the difference between tuning levels is measured by a test).
+func _run_tuned(def: VehicleDef, tuning: Dictionary) -> Array:
+	var ground := get_node_or_null("FlatGround")
+	if ground == null:
+		make_flat_ground()
+	var car := CarFactory.create(def, {"input_source": CarInput.Source.SCRIPTED, "tuning": tuning})
+	add_child(car)
+	car.global_transform = Transform3D(Basis.IDENTITY, START)
+	await wait_physics(60)
+	car.input.target_throttle = 1.0
+	var t := 0.0
+	var t100 := -1.0
+	var v_max := 0.0
+	while t < 40.0:
+		await get_tree().physics_frame
+		t += PHYSICS_DT
+		var kmh := forward_speed(car) * 3.6
+		v_max = maxf(v_max, kmh)
+		if t100 < 0.0 and kmh >= 100.0:
+			t100 = t
+	var stab := car.stability
+	await _remove(car)
+	return [t100, v_max, stab]
+
+
+func test_tuning_levels_are_measurable() -> void:
+	var def := VehicleRegistry.get_def("pico_city")
+	var stock: Array = await _run_tuned(def, {})
+	var eng3: Array = await _run_tuned(def, {"engine": 3, "transmission": 3})
+	var eng5: Array = await _run_tuned(def, {"engine": 5, "transmission": 5, "suspension": 5})
+	Log.info("test", "pico 0-100 / top: stock %.2f s %.1f, L3 %.2f s %.1f, L5 %.2f s %.1f km/h" % [
+		stock[0], stock[1], eng3[0], eng3[1], eng5[0], eng5[1]])
+	check(eng3[0] < stock[0] * 0.95, "level 3 accelerates faster than stock")
+	check(eng5[0] < eng3[0] * 0.95, "level 5 faster than level 3")
+	check(eng5[1] > stock[1] * 1.05, "engine 5 raises the top speed (~+10 %)")
+	check(float(eng5[2]) > float(stock[2]) + 0.1, "suspension 5 raises stability")
+	var slider_acc: Array = await _run_tuned(def, {"bias": 1.0})
+	var slider_top: Array = await _run_tuned(def, {"bias": -1.0})
+	check(slider_acc[0] < slider_top[0], "transmission slider: acceleration side is quicker to 100")
+	check(slider_top[1] > slider_acc[1], "and the speed side has the higher top speed")

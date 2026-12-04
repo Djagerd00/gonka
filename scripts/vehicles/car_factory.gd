@@ -4,7 +4,7 @@ extends RefCounted
 ## mesh, 4 wheels in the order FL, FR, RL, RR, input node and optional engine audio.
 
 
-## opts: {"paint": Color, "tuning": Dictionary, "audio": bool, "input_source": CarInput.Source}
+## opts: {"paint": Color, "rims": int, "tuning": Dictionary, "audio": bool, "input_source": CarInput.Source}
 static func create(def: VehicleDef, opts: Dictionary = {}) -> CarController:
 	var problems := def.validate()
 	if not problems.is_empty():
@@ -34,7 +34,7 @@ static func create(def: VehicleDef, opts: Dictionary = {}) -> CarController:
 	body.name = "Body"
 	car.add_child(body)
 
-	var wheel_mesh := CarMeshGen.wheel_mesh(def.wheel_radius, def.wheel_width)
+	var wheel_mesh := CarMeshGen.wheel_mesh(def.wheel_radius, def.wheel_width, int(opts.get("rims", 0)))
 	var hz := def.wheelbase * 0.5
 	var hx := def.track_width * 0.5
 	var wheel_names: Array[String] = ["WheelFL", "WheelFR", "WheelRL", "WheelRR"]

@@ -18,5 +18,31 @@
    "price": 3500,
    "unlock_level": 1
   }
+ },
+ "tuning": {
+  "parts": {
+   "engine": {
+    "base": 800,
+    "max": 5
+   },
+   "suspension": {
+    "base": 600,
+    "max": 5
+   },
+   "transmission": {
+    "base": 700,
+    "max": 5
+   }
+  },
+  "tyres": {
+   "price": 1500,
+   "kinds": [
+    "road",
+    "sport",
+    "rally",
+    "offroad"
+   ]
+  },
+  "rims": 4
  }
 }

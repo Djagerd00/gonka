@@ -34,21 +34,23 @@ var c_drag := 0.5 # N / (m/s)^2
 var c_downforce := 0.0 # N / (m/s)^2
 
 
-## tuning: {"engine": 0..5, "transmission": 0..5, "tyre": "road"} (GDD §6.5). Empty = stock.
+## tuning: {"engine": 0..5, "transmission": 0..5, "bias": -1..1, "tyre": "road"} (GDD §6.5).
+## bias is the transmission slider: +1 = acceleration (+5 %, top -3 %), -1 = top speed.
 static func create(def: VehicleDef, tuning: Dictionary = {}) -> VehicleModel:
-	var engine_lvl: int = int(tuning.get("engine", 0))
-	var trans_lvl: int = int(tuning.get("transmission", 0))
+	var engine_lvl: int = clampi(int(tuning.get("engine", 0)), 0, 5)
+	var trans_lvl: int = clampi(int(tuning.get("transmission", 0)), 0, 5)
+	var bias: float = clampf(float(tuning.get("bias", 0.0)), -1.0, 1.0)
 	var tyre_bonus_kmh: float = 0.0
 	if tuning.has("tyre"):
 		tyre_bonus_kmh = SurfaceGrip.tyre_top_speed_bonus_kmh(String(tuning["tyre"]))
-	var key := "%s|%.1f|%.1f|%.2f|%d|%d|%.1f" % [def.id, def.mass_kg, def.top_speed_kph, def.accel_0_100_s,
-		engine_lvl, trans_lvl, tyre_bonus_kmh]
+	var key := "%s|%.1f|%.1f|%.2f|%d|%d|%.1f|%.2f" % [def.id, def.mass_kg, def.top_speed_kph, def.accel_0_100_s,
+		engine_lvl, trans_lvl, tyre_bonus_kmh, bias]
 	if _cache.has(key):
 		var cached: VehicleModel = _cache[key]
 		return cached
 	var m := VehicleModel.new()
 	m.setup(def.mass_kg, def.top_speed_kph + tyre_bonus_kmh, def.accel_0_100_s,
-		1.0 + 0.04 * engine_lvl, 1.0 + 0.02 * engine_lvl, 1.0 + 0.03 * trans_lvl)
+		1.0 + 0.04 * engine_lvl, (1.0 + 0.02 * engine_lvl) * (1.0 - 0.03 * bias), (1.0 + 0.03 * trans_lvl) * (1.0 + 0.05 * bias))
 	_cache[key] = m
 	return m
 

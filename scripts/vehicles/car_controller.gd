@@ -52,6 +52,8 @@ var wheels: Array[CarWheel] = []
 var tuning: Dictionary = {}
 var weather := "clear"
 var tyre := "road"
+## VehicleDef.stability with suspension tuning applied.
+var stability := 0.7
 ## When false the car ignores input (countdowns, pause screens, remote cars).
 var controls_enabled := true
 
@@ -100,6 +102,9 @@ func _ready() -> void:
 	physics_material_override = pm
 
 	model = VehicleModel.create(def, tuning)
+	tyre = String(tuning.get("tyre", tyre))
+	# Suspension tuning (GDD §6.5): +5 % stability per level.
+	stability = clampf(def.stability * (1.0 + 0.05 * clampi(int(tuning.get("suspension", 0)), 0, 5)), 0.0, 1.0)
 	var m_w := def.mass_kg / 4.0
 	var omega := TAU * def.suspension_stiffness
 	_spring_k = m_w * omega * omega
@@ -237,7 +242,7 @@ func _physics_process(delta: float) -> void:
 	# --- tyre forces -------------------------------------------------------
 	var tc := 1.0 - 0.5 * def.drift_assist
 	var hold := throttle <= 0.05 and brake <= 0.05 and not reversing and absf(forward_speed) < HOLD_SPEED
-	var lift_factor := lerpf(0.5, 0.95, def.stability)
+	var lift_factor := lerpf(0.5, 0.95, stability)
 	var max_usage := 0.0
 	for w in wheels:
 		if not w.hit or w.load_n <= 0.0:
@@ -328,7 +333,7 @@ static func steer_max_rad(v: float, wheelbase: float, lock_deg: float, mu: float
 func _anti_roll(a: CarWheel, b: CarWheel) -> void:
 	if not (a.hit and b.hit):
 		return
-	var f := (a.compression - b.compression) * _spring_k * ANTI_ROLL * def.stability
+	var f := (a.compression - b.compression) * _spring_k * ANTI_ROLL * stability
 	a.load_n = maxf(0.0, a.load_n + f)
 	b.load_n = maxf(0.0, b.load_n - f)
 
@@ -362,12 +367,12 @@ func _apply_stabiliser(up: Vector3, ang_v: Vector3, ground_normal_sum: Vector3) 
 		target_up = ground_normal_sum.normalized()
 	var axis := up.cross(target_up) # |axis| = sin(tilt)
 	var tilt_deg := rad_to_deg(acos(clampf(up.dot(target_up), -1.0, 1.0)))
-	var k := (STAB_GROUND if grounded else STAB_AIR) * def.stability
+	var k := (STAB_GROUND if grounded else STAB_AIR) * stability
 	if grounded and tilt_deg < 8.0:
 		k = 0.0 # normal body roll on the road is fine; anti-roll bars handle it
 	var rp_vel := ang_v - up * ang_v.dot(up)
 	var damp := STAB_DAMP_GROUND if grounded else STAB_DAMP_AIR
-	var torque := (axis * k - rp_vel * damp * def.stability) * _inertia_rp
+	var torque := (axis * k - rp_vel * damp * stability) * _inertia_rp
 	apply_torque(torque)
 
 

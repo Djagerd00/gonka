@@ -1,18 +1,24 @@
 class_name GarageScreen
 extends CanvasLayer
-## Garage (GDD §12, M4): a 3D showroom with the car turning, the list of cars, five
-## stat bars compared with the current car, buy / select / sell. Every purchase goes
-## through the lobby (GDD §6.5: the client cannot fake it). Without a lobby only the
-## cars already owned can be chosen. Used from the main menu and at the garage in the world.
+## Garage (GDD §12, M4/M5): a 3D showroom with the car turning, the list of cars, five
+## stat bars compared with the current car, buy / select / sell, and for an owned car the
+## tabs Tuning (engine, suspension, transmission + slider, tyres) and Paint (colour, rims).
+## Every purchase goes through the lobby (GDD §6.5: the client cannot fake it). Without a
+## lobby only the cars already owned can be chosen. From the main menu and in the world.
 
 signal closed(car_changed: bool)
 
 const STATS: Array[String] = ["GARAGE_STAT_SPEED", "GARAGE_STAT_ACCEL", "GARAGE_STAT_HANDLING",
 	"GARAGE_STAT_BRAKES", "GARAGE_STAT_OFFROAD"]
+const PARTS: Array[String] = ["engine", "suspension", "transmission"]
 
 var _viewing := ""
+var _tab := "car"
+var _tuning_cfg := {}
 var _start_car := ""
 var _busy := false
+## Tuning or paint of the current car changed (the world rebuilds the car).
+var _tuned := false
 var _root: Control
 var _viewport: SubViewport
 var _turntable: Node3D
@@ -27,6 +33,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_start_car = Game.selected_car_id
 	_viewing = Game.selected_car_id
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/tuning.json"))
+	_tuning_cfg = parsed if parsed is Dictionary else {}
 	_build()
 	_show_car(_viewing)
 
@@ -153,7 +161,7 @@ func _show_car(car_id: String) -> void:
 	var def := VehicleRegistry.get_def(car_id)
 	if def == null:
 		return
-	var car := CarFactory.create(def, {"input_source": CarInput.Source.SCRIPTED})
+	var car := CarFactory.create(def, Game.car_setup(car_id).merged({"input_source": CarInput.Source.SCRIPTED}))
 	car.freeze = true
 	car.process_mode = Node.PROCESS_MODE_DISABLED
 	_turntable.add_child(car)
@@ -182,10 +190,158 @@ func _refresh_info() -> void:
 	for c in _info.get_children():
 		c.queue_free()
 	var def := VehicleRegistry.get_def(_viewing)
-	var cur := VehicleRegistry.get_def(Game.selected_car_id)
 	if def == null:
 		return
-	_info.add_child(UiTheme.make_label(tr(def.display_name_key), 36))
+	var head := HBoxContainer.new()
+	head.add_child(UiTheme.make_label(tr(def.display_name_key), 34))
+	_info.add_child(head)
+	if _owned().has(def.id):
+		var tabs := HBoxContainer.new()
+		tabs.add_theme_constant_override("separation", 8)
+		for t in ["car", "tuning", "paint"]:
+			var b := UiTheme.make_button(tr("GARAGE_TAB_" + t.to_upper()), 150)
+			b.disabled = t == _tab
+			var tt: String = t
+			b.pressed.connect(func() -> void:
+				_tab = tt
+				_refresh_info()
+			)
+			tabs.add_child(b)
+		_info.add_child(tabs)
+	else:
+		_tab = "car"
+	_list.visible = _tab == "car" # room for the tuning rows on 720p
+	match _tab:
+		"tuning":
+			_tuning_tab(def)
+		"paint":
+			_paint_tab(def)
+		_:
+			_car_tab(def)
+
+
+func _car_entry(car_id: String) -> Dictionary:
+	if Game.profile != null:
+		for c: Dictionary in Game.profile.profile.get("cars", []):
+			if String(c.get("id", "")) == car_id:
+				return c
+	return {}
+
+
+func _tuning_tab(def: VehicleDef) -> void:
+	var tuning: Dictionary = _car_entry(def.id).get("tuning", {})
+	var parts: Dictionary = _tuning_cfg.get("parts", {})
+	for part in PARTS:
+		var row := HBoxContainer.new()
+		var lvl := int(tuning.get(part, 0))
+		var spec: Dictionary = parts.get(part, {"base": 800, "max": 5})
+		var l := UiTheme.make_label(tr("TUNE_" + part.to_upper()) + "  %d/%d" % [lvl, int(spec["max"])], 22)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(l)
+		if lvl < int(spec["max"]):
+			var next := lvl + 1
+			var b := UiTheme.make_button(tr("TUNE_UPGRADE") % (int(spec["base"]) * next * next), 260)
+			b.disabled = not _has_lobby()
+			b.pressed.connect(_tune.bind(def.id, part, next))
+			row.add_child(b)
+		_info.add_child(row)
+	var bias_row := HBoxContainer.new()
+	bias_row.add_child(UiTheme.make_label(tr("TUNE_BIAS_ACCEL"), 20, UiTheme.TEXT_DIM))
+	var slider := HSlider.new()
+	slider.min_value = -1.0
+	slider.max_value = 1.0
+	slider.step = 0.25
+	# Left = acceleration (bias +1), right = top speed (bias -1).
+	slider.value = -float(tuning.get("bias", 0.0))
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.custom_minimum_size = Vector2(0, 48)
+	slider.editable = _has_lobby()
+	slider.drag_ended.connect(func(changed: bool) -> void:
+		if changed:
+			_tune(def.id, "bias", -slider.value)
+	)
+	bias_row.add_child(slider)
+	bias_row.add_child(UiTheme.make_label(tr("TUNE_BIAS_SPEED"), 20, UiTheme.TEXT_DIM))
+	_info.add_child(bias_row)
+	var tyres := HBoxContainer.new()
+	tyres.add_theme_constant_override("separation", 6)
+	var cur_tyre := String(tuning.get("tyre", "road"))
+	var tyre_cfg: Dictionary = _tuning_cfg.get("tyres", {})
+	for kind: String in tyre_cfg.get("kinds", ["road"]):
+		var b := UiTheme.make_button(tr("TYRE_" + kind.to_upper()), 140)
+		b.disabled = kind == cur_tyre or not _has_lobby()
+		b.pressed.connect(_tune.bind(def.id, "tyre", kind))
+		tyres.add_child(b)
+	_info.add_child(UiTheme.make_label(tr("TUNE_TYRES") % int(tyre_cfg.get("price", 1500)), 20, UiTheme.TEXT_DIM))
+	_info.add_child(tyres)
+	if not _has_lobby():
+		_status.text = tr("GARAGE_NEED_LOBBY")
+
+
+func _paint_tab(def: VehicleDef) -> void:
+	var entry := _car_entry(def.id)
+	var grid := GridContainer.new()
+	grid.columns = 8
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	for hex: String in _tuning_cfg.get("palette", []):
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(52, 52)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(hex)
+		sb.set_corner_radius_all(8)
+		if String(entry.get("paint", "")) == hex:
+			sb.set_border_width_all(4)
+			sb.border_color = Color.WHITE
+		b.add_theme_stylebox_override("normal", sb)
+		b.add_theme_stylebox_override("hover", sb)
+		b.add_theme_stylebox_override("pressed", sb)
+		b.disabled = not _has_lobby()
+		b.pressed.connect(_paint.bind(def.id, hex, int(entry.get("rims", 0))))
+		grid.add_child(b)
+	_info.add_child(grid)
+	var rims := HBoxContainer.new()
+	rims.add_theme_constant_override("separation", 6)
+	var paint_hex := String(entry.get("paint", "#" + def.color_slots[0].to_html(false)))
+	for i in int(_tuning_cfg.get("rims", 4)):
+		var b := UiTheme.make_button(tr("RIMS_%d" % i), 130)
+		b.disabled = i == int(entry.get("rims", 0)) or not _has_lobby()
+		b.pressed.connect(_paint.bind(def.id, paint_hex, i))
+		rims.add_child(b)
+	_info.add_child(UiTheme.make_label(tr("PAINT_RIMS"), 20, UiTheme.TEXT_DIM))
+	_info.add_child(rims)
+	if not _has_lobby():
+		_status.text = tr("GARAGE_NEED_LOBBY")
+
+
+func _tune(car_id: String, part: String, value: Variant) -> void:
+	await _lobby_call("/v1/garage/tune", {"car_id": car_id, "part": part, "value": value}, "GARAGE_DONE_TUNE")
+
+
+func _paint(car_id: String, hex: String, rims: int) -> void:
+	await _lobby_call("/v1/garage/paint", {"car_id": car_id, "color": hex, "rims": rims}, "GARAGE_DONE_PAINT")
+
+
+func _lobby_call(path: String, body: Dictionary, done_key: String) -> void:
+	if _busy:
+		return
+	_busy = true
+	_status.text = tr("GARAGE_WAIT")
+	var r: Dictionary = await Game.profile.request_json(HTTPClient.METHOD_POST, path, body)
+	_busy = false
+	if bool(r["ok"]) and r["data"] is Dictionary:
+		Game.profile.profile = r["data"]
+		_status.text = tr(done_key)
+		_tuned = true
+	else:
+		var key := "GARAGE_ERR_" + String(r.get("error", "generic")).to_upper()
+		_status.text = tr(key) if tr(key) != key else tr("LOBBY_ERR_GENERIC") % String(r.get("error", "?"))
+	_refresh_list()
+	_show_car(_viewing)
+
+
+func _car_tab(def: VehicleDef) -> void:
+	var cur := VehicleRegistry.get_def(Game.selected_car_id)
 	_info.add_child(UiTheme.make_label(tr("GARAGE_SPEC") % [tr("CAT_" + def.category.to_upper()), def.drive,
 		roundi(def.top_speed_kph), def.accel_0_100_s, roundi(def.mass_kg)], 20, UiTheme.TEXT_DIM))
 	var vals := stat_values(def)
@@ -262,5 +418,5 @@ func _garage(action: String, car_id: String) -> void:
 
 
 func _close() -> void:
-	closed.emit(Game.selected_car_id != _start_car)
+	closed.emit(Game.selected_car_id != _start_car or _tuned)
 	queue_free()
