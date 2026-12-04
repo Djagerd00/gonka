@@ -26,10 +26,11 @@ func test_test_track_road() -> void:
 	check(max_gap < 2.6, "max sample gap %.2f m" % max_gap)
 	var xf := road.transform_at(10, 1.0)
 	check((-xf.basis.z).dot(road.samples[10].tangent) > 0.95, "spawn faces driving direction")
-	check_eq(road.nearest_index(road.samples[42].pos + Vector3(1, 0, 1)), 42, "nearest sample")
+	check_eq(road.nearest_index(road.samples[42].pos + road.samples[42].right * 1.5), 42, "nearest sample")
 	check(road.node.get_node_or_null("Collider") != null, "road has a collider")
 	check_eq(String(road.node.get_meta("surface")), "asphalt", "road surface meta")
-	road.node.free()
+	add_child(road.node)
+	road.node.queue_free()
 
 
 func test_terrain_follows_road() -> void:
@@ -39,12 +40,15 @@ func test_terrain_follows_road() -> void:
 	var hf: TerrainBuilder.Heightfield = result["heightfield"]
 	var chunks: Array = result["chunks"]
 	check_eq(chunks.size(), 16, "512 m / 128 m = 4 x 4 chunks")
-	var worst := 0.0
+	var worst := -INF
 	for i in range(0, road.samples.size(), 10):
 		var s := road.samples[i]
 		var under := hf.get_height(s.pos.x, s.pos.z)
 		worst = maxf(worst, under - s.pos.y)
-	check(worst < 0.0, "terrain stays below the road surface (worst %.2f m above)" % worst)
+	check(worst < 0.0, "terrain stays below the road surface (worst %.2f m)" % worst)
+	Log.info("test", "terrain vs road: worst %.2f m (negative = below the asphalt)" % worst)
 	var node: Node3D = result["node"]
-	node.free()
-	road.node.free()
+	add_child(node)
+	add_child(road.node)
+	node.queue_free()
+	road.node.queue_free()

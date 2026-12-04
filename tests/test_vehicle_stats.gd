@@ -86,6 +86,8 @@ func test_acceleration_matches_table() -> void:
 					break
 				last_check_v = kmh
 				stable_for = 0.0
+		Log.info("test", "%s: 0-100 %.2f s (table %.1f), top %.1f km/h (table %.0f)" % [
+			def.id, t100, def.accel_0_100_s, v_max, def.top_speed_kph])
 		check(t100 > 0.0, "%s never reached 100 km/h" % def.id)
 		if t100 > 0.0:
 			check_rel(t100, def.accel_0_100_s, 0.10, "%s 0-100 s" % def.id)
@@ -110,11 +112,13 @@ func test_brakes_and_reverse() -> void:
 		await get_tree().physics_frame
 		guard += 1
 	var dist := car.global_position.distance_to(p0)
+	Log.info("test", "%s: braking 100->0 in %.1f m" % [def.id, dist])
 	check(dist < 70.0, "stopping distance from 100 km/h = %.1f m" % dist)
 	check(dist > 25.0, "stopping distance suspiciously short: %.1f m" % dist)
 	# Keep holding brake: the car reverses, capped at 25 km/h.
 	await wait_physics(360)
 	var v := forward_speed(car) * 3.6
+	Log.info("test", "%s: reverse speed %.1f km/h" % [def.id, v])
 	check(v < -10.0, "reversing, speed %.1f km/h" % v)
 	check(v > -27.0, "reverse capped at 25 km/h, got %.1f" % v)
 	await _remove(car)
@@ -131,6 +135,7 @@ func test_nitro_lasts_three_seconds() -> void:
 		await get_tree().physics_frame
 		frames += 1
 	var secs := float(frames) * PHYSICS_DT
+	Log.info("test", "%s: nitro lasted %.2f s" % [def.id, secs])
 	check_near(secs, 3.0 * def.nitro_efficiency, 0.25, "nitro duration")
 	await _remove(car)
 
@@ -177,6 +182,8 @@ func test_ninety_degree_corner_40_60_kmh() -> void:
 		for steer in [1.0, -1.0]:
 			var r: Dictionary = await _corner(def, float(kmh), float(steer))
 			var tag := "%s %.0f km/h steer %+.0f" % [def.id, kmh, steer]
+			Log.info("test", "%s: 90 deg in %.2f s, min up %.3f, max slip %.1f deg, exit %.0f km/h" % [
+				tag, float(r["t90"]), float(r["min_up"]), float(r["max_slip"]), float(r["end_kmh"])])
 			check(float(r["t90"]) > 0.0 and float(r["t90"]) < 3.5, "%s: 90 deg took %.2f s" % [tag, float(r["t90"])])
 			check(float(r["min_up"]) > 0.85, "%s: body tilted too far (up.y %.2f)" % [tag, float(r["min_up"])])
 			check(float(r["max_slip"]) < 25.0, "%s: spun (slip %.1f deg)" % [tag, float(r["max_slip"])])
