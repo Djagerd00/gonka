@@ -8,7 +8,7 @@ from service import GameServer, Lobby, LobbyError
 
 @pytest.fixture
 def env():
-    lobby = Lobby(Database(":memory:"), GameServer("default", "h", 7777), "s")
+    lobby = Lobby(Database(":memory:"), GameServer("default", "h", 7777), "s", achievements=[])
     token, profile = lobby.create_profile("device-garage-0001", "Ann")
     return lobby, token, profile["id"]
 

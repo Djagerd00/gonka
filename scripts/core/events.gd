@@ -13,5 +13,7 @@ signal locale_changed(locale: String)
 signal player_car_spawned(car: Node)
 ## Short message for the toast line in the HUD.
 signal toast(text: String)
+## M8: an achievement was unlocked (sound cue).
+signal achievement_unlocked(id: String)
 ## Camera orbit input from touch/mouse drag, in screen pixels.
 signal camera_drag(relative: Vector2)

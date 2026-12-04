@@ -78,26 +78,30 @@ func test_traffic_message_roundtrip() -> void:
 	check_eq(m["delays"], {3: 1500, 70: 0, 999: 123456}, "delays")
 
 
-func _free_lap(skill: float, band_ref: float = -INF) -> float:
-	var line := MissionRegistry.roads_for("region").road("circuit")
-	var r := RacerAI.create(line, 60.0, "T", skill, 150.0, 5)
+func _free_lap(skill: float, band_ref: float = -INF, mission_id: String = "coastal_circuit_01") -> float:
+	var def := MissionRegistry.get_def(mission_id)
+	var line := MissionRegistry.roads_for("region").road(String(def.params["road"]))
+	var start := float(def.params["start_d"])
+	var r := RacerAI.create(line, start, "T", skill, float(def.params["racer_top_kmh"]), 5,
+		float(def.params.get("racer_grip", 1.0)))
 	r.mistake_every = 1e9
 	r._next_mistake = 1e9
 	var t := 0.0
-	while r.d < 60.0 + line.length * 3.0 and t < 600.0:
+	while r.d < start + line.length * float(def.laps) and t < 900.0:
 		r.step(0.05, band_ref)
 		t += 0.05
 	return t
 
 
 func test_racer_pace_is_close_to_the_gold_time() -> void:
-	var def := MissionRegistry.get_def("coastal_circuit_01")
-	check(def != null and int(def.params.get("npc_racers", 0)) >= 3, "circuit has 3-5 NPC racers")
-	var gold := float(def.gold_time_s)
-	var slow := _free_lap(0.86)
-	var fast := _free_lap(0.96)
-	check(fast < slow, "skill matters (%.1f < %.1f s)" % [fast, slow])
-	check(fast > gold * 0.85 and slow < gold * 1.35, "3 laps in %.0f-%.0f s around gold %.0f s" % [fast, slow, gold])
+	for id in ["coastal_circuit_01", "forest_circuit_01"]:
+		var def := MissionRegistry.get_def(id)
+		check(def != null and int(def.params.get("npc_racers", 0)) >= 3, "%s has 3-5 NPC racers" % id)
+		var gold := float(def.gold_time_s)
+		var slow := _free_lap(0.86, -INF, id)
+		var fast := _free_lap(0.96, -INF, id)
+		check(fast < slow, "%s: skill matters (%.1f < %.1f s)" % [id, fast, slow])
+		check(fast > gold * 0.85 and slow < gold * 1.35, "%s: %.0f-%.0f s around gold %.0f s" % [id, fast, slow, gold])
 
 
 func test_racer_slows_for_corners_and_rubber_band_is_limited() -> void:

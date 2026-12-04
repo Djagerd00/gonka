@@ -1,0 +1,185 @@
+{
+ "_doc": "GDD §10.4 achievements. The lobby (server/lobby/achievements.json, a copy checked by test_catalog) unlocks them from profile stats and pays the credits once; the client shows them with progress. stat: missions[:type], records, perfect (quality >= 0.9), party4 (a 4-player run), level, cars, tuned_max (a part at level 5), painted, secrets, km, rep_best / rep_min (reputation levels), earned (credits from rewards).",
+ "achievements": [
+  {
+   "id": "first_mission",
+   "stat": "missions",
+   "goal": 1,
+   "credits": 150
+  },
+  {
+   "id": "missions_10",
+   "stat": "missions",
+   "goal": 10,
+   "credits": 400
+  },
+  {
+   "id": "missions_50",
+   "stat": "missions",
+   "goal": 50,
+   "credits": 1500
+  },
+  {
+   "id": "rally_5",
+   "stat": "missions:checkpoint_rally",
+   "goal": 5,
+   "credits": 400
+  },
+  {
+   "id": "sprint_5",
+   "stat": "missions:sprint",
+   "goal": 5,
+   "credits": 400
+  },
+  {
+   "id": "delivery_5",
+   "stat": "missions:delivery",
+   "goal": 5,
+   "credits": 400
+  },
+  {
+   "id": "circuit_3",
+   "stat": "missions:circuit",
+   "goal": 3,
+   "credits": 400
+  },
+  {
+   "id": "offroad_3",
+   "stat": "missions:offroad",
+   "goal": 3,
+   "credits": 400
+  },
+  {
+   "id": "rescue_1",
+   "stat": "missions:rescue",
+   "goal": 1,
+   "credits": 300
+  },
+  {
+   "id": "convoy_3",
+   "stat": "missions:convoy",
+   "goal": 3,
+   "credits": 400
+  },
+  {
+   "id": "time_attack_record",
+   "stat": "records",
+   "goal": 1,
+   "credits": 300
+  },
+  {
+   "id": "perfect_run",
+   "stat": "perfect",
+   "goal": 1,
+   "credits": 300
+  },
+  {
+   "id": "perfect_10",
+   "stat": "perfect",
+   "goal": 10,
+   "credits": 1000
+  },
+  {
+   "id": "full_party",
+   "stat": "party4",
+   "goal": 1,
+   "credits": 500
+  },
+  {
+   "id": "level_5",
+   "stat": "level",
+   "goal": 5,
+   "credits": 500
+  },
+  {
+   "id": "level_10",
+   "stat": "level",
+   "goal": 10,
+   "credits": 1200
+  },
+  {
+   "id": "level_20",
+   "stat": "level",
+   "goal": 20,
+   "credits": 3000
+  },
+  {
+   "id": "garage_3",
+   "stat": "cars",
+   "goal": 3,
+   "credits": 500
+  },
+  {
+   "id": "garage_6",
+   "stat": "cars",
+   "goal": 6,
+   "credits": 1500
+  },
+  {
+   "id": "garage_12",
+   "stat": "cars",
+   "goal": 12,
+   "credits": 5000
+  },
+  {
+   "id": "tuned_max",
+   "stat": "tuned_max",
+   "goal": 1,
+   "credits": 600
+  },
+  {
+   "id": "painter",
+   "stat": "painted",
+   "goal": 1,
+   "credits": 100
+  },
+  {
+   "id": "secrets_5",
+   "stat": "secrets",
+   "goal": 5,
+   "credits": 500
+  },
+  {
+   "id": "secrets_all",
+   "stat": "secrets",
+   "goal": 17,
+   "credits": 2500
+  },
+  {
+   "id": "km_50",
+   "stat": "km",
+   "goal": 50,
+   "credits": 500
+  },
+  {
+   "id": "km_250",
+   "stat": "km",
+   "goal": 250,
+   "credits": 2000
+  },
+  {
+   "id": "rep_any_3",
+   "stat": "rep_best",
+   "goal": 3,
+   "credits": 800
+  },
+  {
+   "id": "rep_all_1",
+   "stat": "rep_min",
+   "goal": 1,
+   "credits": 800
+  },
+  {
+   "id": "earned_10k",
+   "stat": "earned",
+   "goal": 10000,
+   "credits": 500
+  },
+  {
+   "id": "earned_100k",
+   "stat": "earned",
+   "goal": 100000,
+   "credits": 3000
+  }
+ ]
+}

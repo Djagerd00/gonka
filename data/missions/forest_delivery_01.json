@@ -1,0 +1,56 @@
+{
+ "id": "forest_delivery_01",
+ "type": "delivery",
+ "map": "region",
+ "zone": "forest",
+ "name_key": "MISSION_FOREST_DELIVERY_01",
+ "min_players": 1,
+ "max_players": 4,
+ "difficulty": 2,
+ "time_limit_s": 104,
+ "gold_time_s": 58,
+ "start": {
+  "road": "logging_track",
+  "d": 740,
+  "radius": 16
+ },
+ "checkpoints": [
+  {
+   "road": "logging_track",
+   "d": 630.0,
+   "radius": 12
+  },
+  {
+   "road": "logging_track",
+   "d": 520.0,
+   "radius": 12
+  },
+  {
+   "road": "logging_track",
+   "d": 410.0,
+   "radius": 12
+  },
+  {
+   "road": "logging_track",
+   "d": 300.0,
+   "radius": 12
+  },
+  {
+   "road": "logging_track",
+   "d": 190.0,
+   "radius": 12
+  },
+  {
+   "road": "logging_track",
+   "d": 80.0,
+   "radius": 12
+  }
+ ],
+ "rewards": {
+  "base_credits": 320,
+  "base_xp": 110,
+  "base_rep": 26,
+  "rep_type": "delivery"
+ },
+ "cargo": "fragile"
+}

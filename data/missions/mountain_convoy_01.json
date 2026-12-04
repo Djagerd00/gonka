@@ -1,0 +1,55 @@
+{
+ "id": "mountain_convoy_01",
+ "type": "convoy",
+ "map": "region",
+ "zone": "mountain",
+ "name_key": "MISSION_MOUNTAIN_CONVOY_01",
+ "min_players": 2,
+ "max_players": 2,
+ "difficulty": 4,
+ "time_limit_s": 113,
+ "gold_time_s": 63,
+ "start": {
+  "road": "mountain_pass",
+  "d": 900,
+  "radius": 16
+ },
+ "checkpoints": [
+  {
+   "road": "mountain_pass",
+   "d": 770.0,
+   "radius": 12
+  },
+  {
+   "road": "mountain_pass",
+   "d": 640.0,
+   "radius": 12
+  },
+  {
+   "road": "mountain_pass",
+   "d": 510.0,
+   "radius": 12
+  },
+  {
+   "road": "mountain_pass",
+   "d": 380.0,
+   "radius": 12
+  },
+  {
+   "road": "mountain_pass",
+   "d": 250.0,
+   "radius": 12
+  },
+  {
+   "road": "mountain_pass",
+   "d": 120.0,
+   "radius": 12
+  }
+ ],
+ "rewards": {
+  "base_credits": 400,
+  "base_xp": 140,
+  "base_rep": 32,
+  "rep_type": "cooperation"
+ }
+}

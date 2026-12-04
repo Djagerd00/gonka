@@ -455,6 +455,7 @@ func _finish(result: int) -> void:
 			"credits": int(r["credits"]), "xp": int(r["xp"]), "rep_type": String(r["rep_type"]),
 			"rep": int(r["rep"]), "coop_rep": int(r["coop_rep"]), "completed": success,
 			"time_ms": member_time_ms(m), "km": m.meters / 1000.0, "party_id": "%s:%d" % [room.code, run_id],
+			"mode": def.type, "quality": float(r.get("quality", 0.0)), "party": party_size,
 		})
 
 

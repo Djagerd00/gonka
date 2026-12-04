@@ -1,0 +1,83 @@
+{
+ "id": "forest_circuit_01",
+ "type": "circuit",
+ "map": "region",
+ "zone": "forest",
+ "name_key": "MISSION_FOREST_CIRCUIT_01",
+ "min_players": 1,
+ "max_players": 4,
+ "difficulty": 3,
+ "time_limit_s": 364,
+ "gold_time_s": 202,
+ "start": {
+  "road": "forest_loop",
+  "d": 350,
+  "radius": 16
+ },
+ "checkpoints": [
+  {
+   "road": "forest_loop",
+   "d": 462.5,
+   "radius": 12
+  },
+  {
+   "road": "forest_loop",
+   "d": 575.0,
+   "radius": 12
+  },
+  {
+   "road": "forest_loop",
+   "d": 687.5,
+   "radius": 12
+  },
+  {
+   "road": "forest_loop",
+   "d": 800.0,
+   "radius": 12
+  },
+  {
+   "road": "forest_loop",
+   "d": 912.5,
+   "radius": 12
+  },
+  {
+   "road": "forest_loop",
+   "d": 1025.0,
+   "radius": 12
+  },
+  {
+   "road": "forest_loop",
+   "d": 1137.5,
+   "radius": 12
+  },
+  {
+   "road": "forest_loop",
+   "d": 1250.0,
+   "radius": 12
+  },
+  {
+   "road": "forest_loop",
+   "d": 1362.5,
+   "radius": 12
+  },
+  {
+   "road": "forest_loop",
+   "d": 1475.0,
+   "radius": 12
+  }
+ ],
+ "rewards": {
+  "base_credits": 380,
+  "base_xp": 130,
+  "base_rep": 30,
+  "rep_type": "rally"
+ },
+ "laps": 3,
+ "params": {
+  "npc_racers": 3,
+  "road": "forest_loop",
+  "start_d": 350,
+  "racer_top_kmh": 75,
+  "racer_grip": 0.55
+ }
+}

@@ -30,6 +30,7 @@ const DEFAULTS := {
 		"tilt_sensitivity": 1.0,
 		"steer_speed": 1.0,
 		"auto_gas": false,
+		"layout": {}, # M8: moved pads {action: [dx, dy]} (HudEditor)
 	},
 	"camera": {
 		"distance": 7.0, # 6..8 m (GDD §7.3)
@@ -39,6 +40,7 @@ const DEFAULTS := {
 		"language": "ru",
 		"device_id": "",
 		"selected_car": "pico_city", # last chosen car (the lobby profile wins when online)
+		"tutorial_done": false, # M8: first-drive hints shown
 	},
 	"network": {
 		"lobby_url": "", # e.g. https://lobby.example.com (developer setting, GDD §3)

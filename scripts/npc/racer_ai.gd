@@ -2,7 +2,7 @@ class_name RacerAI
 extends RefCounted
 ## NPC racer of a Circuit (GDD §9.2): follows the racing line (the road centre) by
 ## distance; target speed = skill x top speed, capped by what the next 50 m of corners
-## allow (lateral 8.5 m/s^2 x skill); every so often a mistake (half speed for 1.5 s);
+## allow (lateral 8.5 m/s^2 x surface grip x skill); every so often a mistake (half speed for 1.5 s);
 ## "rubber band" limited to ±8 % so the race stays fair. Runs on the server.
 
 const A_LAT := 8.5
@@ -29,7 +29,7 @@ var _rng := RandomNumberGenerator.new()
 
 
 static func create(p_line: RoadIndex.RoadLine, start_d: float, p_name: String, p_skill: float, top_kmh: float,
-		seed: int) -> RacerAI:
+		seed: int, grip: float = 1.0) -> RacerAI:
 	var r := RacerAI.new()
 	r.line = p_line
 	r.d = start_d
@@ -40,12 +40,12 @@ static func create(p_line: RoadIndex.RoadLine, start_d: float, p_name: String, p
 	r.aggression = r._rng.randf_range(0.0, 1.0)
 	r.mistake_every = r._rng.randf_range(25.0, 60.0)
 	r._next_mistake = r.mistake_every
-	r._vmax = corner_speeds(p_line)
+	r._vmax = corner_speeds(p_line, grip)
 	return r
 
 
 ## Max corner speed (m/s) per road sample from the heading change over ±6 m.
-static func corner_speeds(p_line: RoadIndex.RoadLine) -> PackedFloat32Array:
+static func corner_speeds(p_line: RoadIndex.RoadLine, grip: float = 1.0) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	var n := p_line.samples.size()
 	out.resize(n)
@@ -56,7 +56,7 @@ static func corner_speeds(p_line: RoadIndex.RoadLine) -> PackedFloat32Array:
 		var h2 := p_line.heading_at(dd + 6.0)
 		var ang := absf(h1.signed_angle_to(h2, Vector3.UP))
 		var radius := 12.0 / maxf(ang, 0.001)
-		out[i] = sqrt(A_LAT * radius)
+		out[i] = sqrt(A_LAT * grip * radius)
 	return out
 
 

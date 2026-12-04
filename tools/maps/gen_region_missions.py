@@ -58,6 +58,18 @@ def main():
     mission("mountain_rescue_01", "rescue", "MISSION_MOUNTAIN_RESCUE_01", {"road": "summit_road", "d": sum_ws - 160},
             [("summit_road", sum_ws - 160, sum_ws, 160)], (2, 2), 4, 420, 150, 34, "cooperation", gold=110,
             extra={"wreck": {"road": "summit_road", "d": 200, "lateral": 4}})
+    # M8: more points per zone (GDD §5.2: 8 / 8 / 6).
+    mission("forest_circuit_01", "circuit", "MISSION_FOREST_CIRCUIT_01", {"road": "forest_loop", "d": 350},
+            [("forest_loop", 350, 1475, 112)], (1, 4), 3, 380, 130, 30, "rally", speed=17.0, laps=3,
+            extra={"params": {"npc_racers": 3, "road": "forest_loop", "start_d": 350, "racer_top_kmh": 75,
+                              "racer_grip": 0.55}})
+    mission("forest_delivery_01", "delivery", "MISSION_FOREST_DELIVERY_01", {"road": "logging_track", "d": 740},
+            [("logging_track", 740, 80, 110)], (1, 4), 2, 320, 110, 26, "delivery", speed=12.0,
+            extra={"cargo": "fragile"})
+    mission("mountain_rally_01", "checkpoint_rally", "MISSION_MOUNTAIN_RALLY_01", {"road": "ice_lake", "d": 450},
+            [("ice_lake", 450, 1263, 100)], (2, 4), 4, 420, 150, 34, "rally", paired_every=3, speed=11.0)
+    mission("mountain_convoy_01", "convoy", "MISSION_MOUNTAIN_CONVOY_01", {"road": "mountain_pass", "d": 900},
+            [("mountain_pass", 900, 120, 130)], (2, 2), 4, 400, 140, 32, "cooperation", speed=13.0)
 
 
 if __name__ == "__main__":

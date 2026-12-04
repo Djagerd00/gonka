@@ -21,10 +21,11 @@ func _mode_reset() -> void:
 		return
 	var start_d := float(def.params.get("start_d", 0.0))
 	var top := float(def.params.get("racer_top_kmh", 170.0))
+	var grip := float(def.params.get("racer_grip", 1.0))
 	for k in count:
 		var row := 2.0 + floorf(float(k) / 2.0)
 		var r := RacerAI.create(line, start_d - row * MissionDef.GRID_ROW, RACER_NAMES[k % RACER_NAMES.size()],
-			0.86 + 0.05 * float(k % 3), top, run_id * 31 + k)
+			0.86 + 0.05 * float(k % 3), top, run_id * 31 + k, grip)
 		r.lateral = -MissionDef.GRID_SIDE if k % 2 == 0 else MissionDef.GRID_SIDE
 		racers.append(r)
 

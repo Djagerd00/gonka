@@ -300,6 +300,33 @@ func _paint_tab(def: VehicleDef) -> void:
 		b.pressed.connect(_paint.bind(def.id, hex, int(entry.get("rims", 0))))
 		grid.add_child(b)
 	_info.add_child(grid)
+	# M8: one special colour per reputation branch, from reputation level 3 (GDD §10.3).
+	var rep_row := HBoxContainer.new()
+	rep_row.add_theme_constant_override("separation", 6)
+	var levels: Dictionary = Game.profile.profile.get("reputation_levels", {})
+	var rep_paints: Dictionary = _tuning_cfg.get("rep_paints", {})
+	for branch: String in rep_paints:
+		var hex := String(rep_paints[branch])
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(52, 52)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(hex)
+		sb.set_corner_radius_all(26)
+		if String(entry.get("paint", "")) == hex:
+			sb.set_border_width_all(4)
+			sb.border_color = Color.WHITE
+		b.add_theme_stylebox_override("normal", sb)
+		b.add_theme_stylebox_override("hover", sb)
+		b.add_theme_stylebox_override("pressed", sb)
+		b.add_theme_stylebox_override("disabled", sb)
+		var unlocked := int(levels.get(branch, 0)) >= 3
+		b.modulate = Color.WHITE if unlocked else Color(1, 1, 1, 0.3)
+		b.tooltip_text = tr("REP_PAINT_LOCKED") % tr("REP_" + branch.to_upper())
+		b.disabled = not unlocked or not _has_lobby()
+		b.pressed.connect(_paint.bind(def.id, hex, int(entry.get("rims", 0))))
+		rep_row.add_child(b)
+	_info.add_child(UiTheme.make_label(tr("REP_TITLE"), 20, UiTheme.TEXT_DIM))
+	_info.add_child(rep_row)
 	var rims := HBoxContainer.new()
 	rims.add_theme_constant_override("separation", 6)
 	var paint_hex := String(entry.get("paint", "#" + def.color_slots[0].to_html(false)))
@@ -330,7 +357,7 @@ func _lobby_call(path: String, body: Dictionary, done_key: String) -> void:
 	var r: Dictionary = await Game.profile.request_json(HTTPClient.METHOD_POST, path, body)
 	_busy = false
 	if bool(r["ok"]) and r["data"] is Dictionary:
-		Game.profile.profile = r["data"]
+		Game.profile.set_profile(r["data"])
 		_status.text = tr(done_key)
 		_tuned = true
 	else:

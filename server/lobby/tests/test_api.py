@@ -77,10 +77,14 @@ def test_apply_reward_over_http(client):
     assert client.post("/internal/apply_reward", json=body).status_code == 401
     r = client.post("/internal/apply_reward", json=body, headers={"X-Server-Secret": SECRET})
     assert r.status_code == 200, r.text
-    assert r.json()["applied"]["credits"] == 340 and r.json()["profile"]["credits"] == 340
+    # + 150 Cr for the "first_mission" achievement (GDD §10.4)
+    assert r.json()["applied"]["credits"] == 340 and r.json()["profile"]["credits"] == 490
+    assert r.json()["achievements"] == ["first_mission"]
     again = client.post("/internal/apply_reward", json=body, headers={"X-Server-Secret": SECRET})
     assert again.status_code == 200 and again.json()["duplicate"] is True
     p = client.get("/v1/profile", headers={"Authorization": f"Bearer {token}"}).json()
-    assert p["credits"] == 340 and p["xp"] == 68 and p["xp_next"] == 100
+    assert p["credits"] == 490 and p["xp"] == 68 and p["xp_next"] == 100
+    assert p["achievements"] == ["first_mission"] and p["stat_values"]["missions"] == 1
+    assert p["reputation_levels"]["street"] == 0
     bad = dict(body, nonce="api-run-2:p", credits=-5)
     assert client.post("/internal/apply_reward", json=bad, headers={"X-Server-Secret": SECRET}).status_code == 422

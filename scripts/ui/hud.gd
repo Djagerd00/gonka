@@ -85,11 +85,13 @@ func set_car(c: CarController) -> void:
 	car = c
 	speedo.car = c
 	debug.car = c
-	show_toast(tr("HINT_CONTROLS"), 6.0)
+	if not TutorialHints.needed():
+		show_toast(tr("HINT_CONTROLS"), 6.0)
 
 
 func apply_settings() -> void:
-	touch.configure(Settings.get_string("controls", "scheme"), Settings.get_float("controls", "button_scale"))
+	touch.configure(Settings.get_string("controls", "scheme"), Settings.get_float("controls", "button_scale"),
+		Settings.get_value("controls", "layout"))
 	debug.visible = Settings.get_bool("graphics", "show_fps")
 	_layout()
 

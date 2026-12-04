@@ -5,7 +5,7 @@ MENU_FREE_DRIVE,Свободная езда
 MENU_SETTINGS,Настройки
 MENU_QUIT,Выход
 MENU_VERSION,Версия %s
-MENU_MILESTONE_NOTE,Сборка M3: онлайн на двоих и первые задания — спринт и кооперативное ралли на тестовой трассе. Награды считает сервер и сохраняет в профиле.
+MENU_MILESTONE_NOTE,"Три зоны, 12 машин, 17 заданий и секреты. Катайтесь вместе до 4 человек: задания, награды и прогресс хранит сервер."
 LOADING,Загрузка…
 LOADING_TERRAIN,Строим побережье…
 HINT_CONTROLS,"Руль — кнопки слева, газ и тормоз — справа. Проведите пальцем по экрану, чтобы осмотреться."
@@ -305,3 +305,108 @@ RACER_2,Ракета
 RACER_3,Бриз
 RACER_4,Шторм
 RACER_5,Комета
+ACH_FIRST_MISSION,Первый выезд
+ACH_MISSIONS_10,Втянулись
+ACH_MISSIONS_50,Дорожные ветераны
+ACH_RALLY_5,Штурман
+ACH_SPRINT_5,Спринтер
+ACH_DELIVERY_5,Курьер
+ACH_CIRCUIT_3,Кольцевые гонки
+ACH_OFFROAD_3,Без дорог
+ACH_RESCUE_1,Эвакуатор
+ACH_CONVOY_3,Колонна
+ACH_TIME_ATTACK_RECORD,Новый рекорд
+ACH_PERFECT_RUN,Чистая работа
+ACH_PERFECT_10,Профессионалы
+ACH_FULL_PARTY,Полный экипаж
+ACH_LEVEL_5,Уровень 5
+ACH_LEVEL_10,Уровень 10
+ACH_LEVEL_20,Уровень 20
+ACH_GARAGE_3,Свой гараж
+ACH_GARAGE_6,Автопарк
+ACH_GARAGE_12,Коллекционер
+ACH_TUNED_MAX,На максимум
+ACH_PAINTER,Свой стиль
+ACH_SECRETS_5,Следопыт
+ACH_SECRETS_ALL,Знаток региона
+ACH_KM_50,50 километров
+ACH_KM_250,Дальнобойщики
+ACH_REP_ANY_3,Репутация
+ACH_REP_ALL_1,Мастер на все руки
+ACH_EARNED_10K,Первые 10 000
+ACH_EARNED_100K,Богачи
+ACH_FIRST_MISSION_DESC,Завершите любое задание
+ACH_MISSIONS_10_DESC,Завершите 10 заданий
+ACH_MISSIONS_50_DESC,Завершите 50 заданий
+ACH_RALLY_5_DESC,Пройдите 5 ралли по чекпойнтам
+ACH_SPRINT_5_DESC,Пройдите 5 спринтов
+ACH_DELIVERY_5_DESC,Выполните 5 доставок
+ACH_CIRCUIT_3_DESC,Проедьте 3 кольцевых заезда
+ACH_OFFROAD_3_DESC,Пройдите 3 испытания бездорожьем
+ACH_RESCUE_1_DESC,Доставьте сломанную машину в мастерскую
+ACH_CONVOY_3_DESC,Проведите 3 конвоя
+ACH_TIME_ATTACK_RECORD_DESC,Побейте свой рекорд времени
+ACH_PERFECT_RUN_DESC,Завершите задание с качеством 90 % и выше
+ACH_PERFECT_10_DESC,10 заданий с качеством 90 % и выше
+ACH_FULL_PARTY_DESC,Завершите задание вчетвером
+ACH_LEVEL_5_DESC,Достигните 5-го уровня
+ACH_LEVEL_10_DESC,Достигните 10-го уровня
+ACH_LEVEL_20_DESC,Достигните 20-го уровня
+ACH_GARAGE_3_DESC,Соберите 3 машины
+ACH_GARAGE_6_DESC,Соберите 6 машин
+ACH_GARAGE_12_DESC,Соберите все 12 машин
+ACH_TUNED_MAX_DESC,Прокачайте деталь до 5-го уровня
+ACH_PAINTER_DESC,Перекрасьте машину
+ACH_SECRETS_5_DESC,Найдите 5 секретов
+ACH_SECRETS_ALL_DESC,Найдите все секреты
+ACH_KM_50_DESC,Проедьте 50 км в заданиях
+ACH_KM_250_DESC,Проедьте 250 км в заданиях
+ACH_REP_ANY_3_DESC,Получите 3-й уровень репутации в любой ветке
+ACH_REP_ALL_1_DESC,Получите 1-й уровень репутации во всех ветках
+ACH_EARNED_10K_DESC,Заработайте 10 000 Cr наградами
+ACH_EARNED_100K_DESC,Заработайте 100 000 Cr наградами
+MENU_ACHIEVEMENTS,Достижения
+ACH_TITLE,Достижения и репутация
+ACH_PROGRESS,%s / %s
+ACH_REWARD,+%d Cr
+ACH_DONE,Получено
+ACH_UNLOCKED,Достижение: %s (+%d Cr)
+ACH_OFFLINE,"Достижения и репутация хранятся в профиле на сервере. Подключитесь к лобби (Онлайн), чтобы их увидеть."
+ACH_COUNT,Получено %d из %d
+REP_TITLE,Репутация
+REP_STREET,Улица
+REP_RALLY,Ралли
+REP_OFFROAD,Бездорожье
+REP_DELIVERY,Доставка
+REP_COOPERATION,Команда
+REP_LEVEL,Ур. %d · %d/%d
+REP_LEVEL_MAX,Ур. 5 · максимум
+REP_PAINT_LOCKED,Цвет откроется на 3-м уровне репутации «%s»
+BACK,Назад
+GARAGE_ERR_REPUTATION_TOO_LOW,Нужен 3-й уровень репутации этой ветки
+TUT_GAS,"Газ — кнопка справа внизу, тормоз и задний ход — рядом. Разгонитесь!"
+TUT_STEER,Руль — кнопки ◀ ▶ слева. Попробуйте повернуть.
+TUT_CAMERA,"Проведите пальцем по свободной части экрана, чтобы осмотреться."
+TUT_RESET,Застряли или перевернулись? Кнопка сброса вернёт машину на дорогу.
+TUT_NITRO,Нитро копится само. Нажмите кнопку нитро на прямой.
+TUT_MAP,Кнопка карты: нажмите на точку — стрелка на экране покажет направление.
+TUT_MISSIONS,Светящиеся круги — старт заданий. Остановитесь в круге вместе с друзьями.
+TUT_GARAGE,"У мастерской появится кнопка «Гараж»: новые машины, тюнинг и покраска."
+TUT_ONLINE,Онлайн в главном меню: создайте комнату и отправьте код друзьям. Удачной дороги!
+SET_MUSIC_VOLUME,Музыка
+SET_MUSIC_ON,Включить музыку
+SET_CAMERA,Камера
+SET_CAMERA_DISTANCE,Дистанция камеры
+SET_CAMERA_AUTO,Камера возвращается за машину
+SET_FPS_LIMIT,Ограничение FPS
+SET_FPS_AUTO,По профилю
+SET_TUTORIAL,Показать подсказки для новичка ещё раз
+SET_TUTORIAL_DONE,Включено
+HUD_EDIT_HINT,Перетащите кнопки пальцем
+HUD_EDIT_RESET,Сбросить
+HUD_EDIT_DONE,Готово
+SET_HUD_EDIT,Расположение кнопок
+MISSION_FOREST_CIRCUIT_01,Гравийное кольцо
+MISSION_FOREST_DELIVERY_01,Посылка в лагерь
+MISSION_MOUNTAIN_RALLY_01,Ралли на льду
+MISSION_MOUNTAIN_CONVOY_01,Спуск колонной

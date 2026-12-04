@@ -3,7 +3,7 @@ extends Node
 ## the long-lived online objects (NetClient, ProfileClient, optional LAN NetServer),
 ## which must survive scene changes.
 
-const VERSION := "0.7.0-m7"
+const VERSION := "0.8.0-m8"
 const SCENE_MENU := "res://scenes/ui/main_menu.tscn"
 const SCENE_TEST_TRACK := "res://scenes/world/test_track.tscn"
 ## The drive world (M4): one scene, the map comes from world_map.
@@ -49,6 +49,9 @@ func _ready() -> void:
 	add_child(profile)
 	net.drive_started.connect(_on_drive_started)
 	net.gave_up.connect(_on_net_gave_up)
+	# M8: after a mission the lobby may have unlocked achievements; show them as toasts.
+	net.results_received.connect(func(_r: Dictionary) -> void: profile.refresh())
+	profile.achievements_unlocked.connect(_on_achievements_unlocked)
 	Log.info("game", "Road Buddies %s, Godot %s, renderer=%s" % [
 		VERSION,
 		Engine.get_version_info().get("string", "?"),
@@ -187,6 +190,15 @@ func _on_drive_started(map_id: String) -> void:
 	var cur := get_tree().current_scene
 	if cur == null or cur.scene_file_path != SCENE_WORLD or world_map != map_id:
 		goto_world(map_id)
+
+
+func _on_achievements_unlocked(ids: PackedStringArray) -> void:
+	var credits := {}
+	for a: Dictionary in ProfileClient.achievement_defs():
+		credits[String(a["id"])] = int(a["credits"])
+	for id in ids:
+		Events.toast.emit(tr("ACH_UNLOCKED") % [tr("ACH_" + id.to_upper()), int(credits.get(id, 0))])
+		Events.achievement_unlocked.emit(id)
 
 
 func _on_net_gave_up() -> void:

@@ -5,7 +5,7 @@ MENU_FREE_DRIVE,Free drive
 MENU_SETTINGS,Settings
 MENU_QUIT,Quit
 MENU_VERSION,Version %s
-MENU_MILESTONE_NOTE,Build M3: online for two and the first missions — a sprint and a co-op rally on the test track. The server computes rewards and saves them to your profile.
+MENU_MILESTONE_NOTE,"Three zones, 12 cars, 17 missions and secrets. Drive together, up to four players: the server keeps missions, rewards and progress."
 LOADING,Loading…
 LOADING_TERRAIN,Building the coast…
 HINT_CONTROLS,"Steer with the left buttons, gas and brake on the right. Drag on the screen to look around."
@@ -305,3 +305,108 @@ RACER_2,Rocket
 RACER_3,Breeze
 RACER_4,Storm
 RACER_5,Comet
+ACH_FIRST_MISSION,First run
+ACH_MISSIONS_10,Getting into it
+ACH_MISSIONS_50,Road veterans
+ACH_RALLY_5,Navigator
+ACH_SPRINT_5,Sprinter
+ACH_DELIVERY_5,Courier
+ACH_CIRCUIT_3,Circuit racer
+ACH_OFFROAD_3,No roads needed
+ACH_RESCUE_1,Tow truck
+ACH_CONVOY_3,Convoy
+ACH_TIME_ATTACK_RECORD,New record
+ACH_PERFECT_RUN,Clean job
+ACH_PERFECT_10,Professionals
+ACH_FULL_PARTY,Full crew
+ACH_LEVEL_5,Level 5
+ACH_LEVEL_10,Level 10
+ACH_LEVEL_20,Level 20
+ACH_GARAGE_3,A garage of your own
+ACH_GARAGE_6,Fleet
+ACH_GARAGE_12,Collector
+ACH_TUNED_MAX,Maxed out
+ACH_PAINTER,Your style
+ACH_SECRETS_5,Pathfinder
+ACH_SECRETS_ALL,Region expert
+ACH_KM_50,50 kilometres
+ACH_KM_250,Long haul
+ACH_REP_ANY_3,Reputation
+ACH_REP_ALL_1,Jack of all trades
+ACH_EARNED_10K,"First 10,000"
+ACH_EARNED_100K,Rich
+ACH_FIRST_MISSION_DESC,Complete any mission
+ACH_MISSIONS_10_DESC,Complete 10 missions
+ACH_MISSIONS_50_DESC,Complete 50 missions
+ACH_RALLY_5_DESC,Finish 5 checkpoint rallies
+ACH_SPRINT_5_DESC,Finish 5 sprints
+ACH_DELIVERY_5_DESC,Complete 5 deliveries
+ACH_CIRCUIT_3_DESC,Finish 3 circuit races
+ACH_OFFROAD_3_DESC,Finish 3 offroad challenges
+ACH_RESCUE_1_DESC,Tow a broken car to the workshop
+ACH_CONVOY_3_DESC,Lead 3 convoys
+ACH_TIME_ATTACK_RECORD_DESC,Beat your best time
+ACH_PERFECT_RUN_DESC,Finish a mission with quality 90% or more
+ACH_PERFECT_10_DESC,10 missions with quality 90% or more
+ACH_FULL_PARTY_DESC,Complete a mission with four players
+ACH_LEVEL_5_DESC,Reach level 5
+ACH_LEVEL_10_DESC,Reach level 10
+ACH_LEVEL_20_DESC,Reach level 20
+ACH_GARAGE_3_DESC,Own 3 cars
+ACH_GARAGE_6_DESC,Own 6 cars
+ACH_GARAGE_12_DESC,Own all 12 cars
+ACH_TUNED_MAX_DESC,Upgrade a part to level 5
+ACH_PAINTER_DESC,Repaint a car
+ACH_SECRETS_5_DESC,Find 5 secrets
+ACH_SECRETS_ALL_DESC,Find every secret
+ACH_KM_50_DESC,Drive 50 km in missions
+ACH_KM_250_DESC,Drive 250 km in missions
+ACH_REP_ANY_3_DESC,Reach reputation level 3 in any branch
+ACH_REP_ALL_1_DESC,Reach reputation level 1 in every branch
+ACH_EARNED_10K_DESC,"Earn 10,000 Cr in rewards"
+ACH_EARNED_100K_DESC,"Earn 100,000 Cr in rewards"
+MENU_ACHIEVEMENTS,Achievements
+ACH_TITLE,Achievements and reputation
+ACH_PROGRESS,%s / %s
+ACH_REWARD,+%d Cr
+ACH_DONE,Unlocked
+ACH_UNLOCKED,Achievement: %s (+%d Cr)
+ACH_OFFLINE,Achievements and reputation live in your server profile. Connect to the lobby (Online) to see them.
+ACH_COUNT,Unlocked %d of %d
+REP_TITLE,Reputation
+REP_STREET,Street
+REP_RALLY,Rally
+REP_OFFROAD,Offroad
+REP_DELIVERY,Delivery
+REP_COOPERATION,Teamwork
+REP_LEVEL,Lv %d · %d/%d
+REP_LEVEL_MAX,Lv 5 · max
+REP_PAINT_LOCKED,Unlocks at %s reputation level 3
+BACK,Back
+GARAGE_ERR_REPUTATION_TOO_LOW,Needs reputation level 3 in that branch
+TUT_GAS,"Gas is the button at the bottom right, brake and reverse next to it. Speed up!"
+TUT_STEER,Steer with the ◀ ▶ buttons on the left. Try a turn.
+TUT_CAMERA,Swipe on a free part of the screen to look around.
+TUT_RESET,Stuck or upside down? The reset button puts the car back on the road.
+TUT_NITRO,Nitro fills up by itself. Press the nitro button on a straight.
+TUT_MAP,Map button: tap a spot and the arrow on screen will point the way.
+TUT_MISSIONS,Glowing circles start missions. Stop inside one together with your friends.
+TUT_GARAGE,"At the workshop a Garage button appears: new cars, tuning and paint."
+TUT_ONLINE,Online in the main menu: create a room and send the code to your friends. Have a good drive!
+SET_MUSIC_VOLUME,Music
+SET_MUSIC_ON,Music on
+SET_CAMERA,Camera
+SET_CAMERA_DISTANCE,Camera distance
+SET_CAMERA_AUTO,Camera returns behind the car
+SET_FPS_LIMIT,FPS limit
+SET_FPS_AUTO,From profile
+SET_TUTORIAL,Show the beginner hints again
+SET_TUTORIAL_DONE,Done
+HUD_EDIT_HINT,Drag the buttons with your finger
+HUD_EDIT_RESET,Reset
+HUD_EDIT_DONE,Done
+SET_HUD_EDIT,Button layout
+MISSION_FOREST_CIRCUIT_01,Gravel Ring
+MISSION_FOREST_DELIVERY_01,Parcel to the Camp
+MISSION_MOUNTAIN_RALLY_01,Ice Rally
+MISSION_MOUNTAIN_CONVOY_01,Convoy Downhill

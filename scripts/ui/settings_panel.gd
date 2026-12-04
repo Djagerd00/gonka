@@ -9,6 +9,8 @@ const QUALITY_IDS: Array[String] = ["", "low", "medium", "high"]
 const QUALITY_KEYS: Array[String] = ["SET_QUALITY_AUTO", "SET_QUALITY_LOW", "SET_QUALITY_MEDIUM", "SET_QUALITY_HIGH"]
 const SCHEME_IDS: Array[String] = ["buttons", "tilt", "stick"]
 const SCHEME_KEYS: Array[String] = ["SET_SCHEME_BUTTONS", "SET_SCHEME_TILT", "SET_SCHEME_STICK"]
+const FPS_IDS: Array[int] = [0, 30, 45, 60]
+const FPS_KEYS: Array[String] = ["SET_FPS_AUTO", "30", "45", "60"]
 const LANG_IDS: Array[String] = ["ru", "en"]
 const LANG_KEYS: Array[String] = ["LANG_RU", "LANG_EN"]
 
@@ -67,12 +69,15 @@ func _build() -> void:
 		func(i: int) -> void: Settings.set_value("graphics", "quality", QUALITY_IDS[i]))
 	_check_row("SET_SHOW_FPS", Settings.get_bool("graphics", "show_fps"),
 		func(on: bool) -> void: Settings.set_value("graphics", "show_fps", on))
+	_option_row("SET_FPS_LIMIT", FPS_KEYS, FPS_IDS.find(int(Settings.get_value("graphics", "fps_limit"))),
+		func(i: int) -> void: Settings.set_value("graphics", "fps_limit", FPS_IDS[i]))
 
 	_section("SET_CONTROLS")
 	_option_row("SET_SCHEME", SCHEME_KEYS, SCHEME_IDS.find(Settings.get_string("controls", "scheme")),
 		func(i: int) -> void: Settings.set_value("controls", "scheme", SCHEME_IDS[i]))
 	_slider_row("SET_BUTTON_SCALE", 0.5, 1.5, 0.05, Settings.get_float("controls", "button_scale"),
 		func(v: float) -> void: Settings.set_value("controls", "button_scale", v))
+	_button_row("SET_HUD_EDIT", func() -> void: add_child(HudEditor.new()))
 	_slider_row("SET_STEER_SPEED", 0.5, 2.0, 0.1, Settings.get_float("controls", "steer_speed"),
 		func(v: float) -> void: Settings.set_value("controls", "steer_speed", v))
 	_check_row("SET_AUTO_GAS", Settings.get_bool("controls", "auto_gas"),
@@ -81,11 +86,26 @@ func _build() -> void:
 		func(on: bool) -> void: Settings.set_value("controls", "tilt_invert", on))
 	_button_row("SET_TILT_CALIBRATE", _on_calibrate_tilt)
 
+	_section("SET_CAMERA")
+	_slider_row("SET_CAMERA_DISTANCE", 6.0, 8.0, 0.1, Settings.get_float("camera", "distance"),
+		func(v: float) -> void: Settings.set_value("camera", "distance", v))
+	_check_row("SET_CAMERA_AUTO", Settings.get_bool("camera", "auto_return"),
+		func(on: bool) -> void: Settings.set_value("camera", "auto_return", on))
+
 	_section("SET_SOUND")
 	_slider_row("SET_MASTER_VOLUME", 0.0, 1.0, 0.05, Settings.get_float("audio", "master"),
 		func(v: float) -> void: Settings.set_value("audio", "master", v))
 	_slider_row("SET_SFX_VOLUME", 0.0, 1.0, 0.05, Settings.get_float("audio", "sfx"),
 		func(v: float) -> void: Settings.set_value("audio", "sfx", v))
+	_slider_row("SET_MUSIC_VOLUME", 0.0, 1.0, 0.05, Settings.get_float("audio", "music"),
+		func(v: float) -> void: Settings.set_value("audio", "music", v))
+	_check_row("SET_MUSIC_ON", Settings.get_bool("audio", "music_on"),
+		func(on: bool) -> void: Settings.set_value("audio", "music_on", on))
+
+	var tut := _button_row("SET_TUTORIAL", func() -> void: Settings.set_value("general", "tutorial_done", false))
+	tut.pressed.connect(func() -> void:
+		tut.text = tr("SET_TUTORIAL_DONE")
+		tut.disabled = true)
 
 	_section("SET_DEV")
 	_text_row("SET_LOBBY_URL", Settings.get_string("network", "lobby_url"), "https://lobby.example.com",
@@ -157,11 +177,12 @@ func _text_row(key: String, value: String, placeholder: String, on_change: Calla
 	h.add_child(e)
 
 
-func _button_row(key: String, on_press: Callable) -> void:
+func _button_row(key: String, on_press: Callable) -> Button:
 	var h := _row(key)
 	var b := UiTheme.make_button(tr("SET_DO"), 220)
 	b.pressed.connect(on_press)
 	h.add_child(b)
+	return b
 
 
 func _on_calibrate_tilt() -> void:

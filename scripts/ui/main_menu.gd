@@ -1,11 +1,12 @@
 extends Control
-## Main menu. Shows only what works: free drive, online (M2/M3) and settings.
-## With a lobby configured it shows the server profile: level and credits (M3).
-## Garage / map / mission list appear when their milestones land (GDD §15).
+## Main menu (GDD §12): free drive, online, garage, achievements, settings. With a lobby
+## configured it shows the server profile: level and credits. The Android back button
+## closes an open overlay (settings, garage, achievements) before it quits.
 
 static var _fetched := false
 
 var _settings: SettingsPanel
+var _overlay: CanvasLayer # garage or achievements
 var _profile_label: Label
 
 
@@ -74,6 +75,9 @@ func _build() -> void:
 	var garage_btn := UiTheme.make_button(tr("MENU_GARAGE"), 460)
 	garage_btn.pressed.connect(_open_garage)
 	buttons.add_child(garage_btn)
+	var ach_btn := UiTheme.make_button(tr("MENU_ACHIEVEMENTS"), 460)
+	ach_btn.pressed.connect(_open_achievements)
+	buttons.add_child(ach_btn)
 	var settings_btn := UiTheme.make_button(tr("MENU_SETTINGS"), 460)
 	settings_btn.pressed.connect(_open_settings)
 	buttons.add_child(settings_btn)
@@ -115,8 +119,18 @@ func _refresh_profile() -> void:
 
 func _open_garage() -> void:
 	var g := GarageScreen.new()
+	_overlay = g
 	add_child(g)
 	g.closed.connect(func(_changed: bool) -> void: _show_profile())
+
+
+func _open_achievements() -> void:
+	if Game.profile != null and Game.profile.token != "":
+		await Game.profile.refresh()
+	var a := AchievementsScreen.new()
+	_overlay = a
+	add_child(a)
+	a.closed.connect(_show_profile)
 
 
 func _open_settings() -> void:
@@ -129,5 +143,8 @@ func _open_settings() -> void:
 func _on_back() -> void:
 	if is_instance_valid(_settings):
 		_settings.close()
+		return
+	if is_instance_valid(_overlay) and not _overlay.is_queued_for_deletion():
+		_overlay.call("_close") # garage / achievements: back closes them, not the game
 		return
 	Game.quit_game()

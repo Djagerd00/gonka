@@ -4,7 +4,7 @@ FROM python:3.11-slim
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY config.py db.py service.py main.py catalog.json ./
+COPY config.py db.py service.py main.py catalog.json achievements.json ./
 ENV RB_DB_PATH=/data/lobby.sqlite3
 VOLUME ["/data"]
 EXPOSE 8080

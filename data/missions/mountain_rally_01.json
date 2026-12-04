@@ -1,0 +1,75 @@
+{
+ "id": "mountain_rally_01",
+ "type": "checkpoint_rally",
+ "map": "region",
+ "zone": "mountain",
+ "name_key": "MISSION_MOUNTAIN_RALLY_01",
+ "min_players": 2,
+ "max_players": 4,
+ "difficulty": 4,
+ "time_limit_s": 157,
+ "gold_time_s": 87,
+ "start": {
+  "road": "ice_lake",
+  "d": 450,
+  "radius": 16
+ },
+ "checkpoints": [
+  {
+   "road": "ice_lake",
+   "d": 551.6,
+   "radius": 12,
+   "paired": false
+  },
+  {
+   "road": "ice_lake",
+   "d": 653.2,
+   "radius": 12,
+   "paired": false
+  },
+  {
+   "road": "ice_lake",
+   "d": 754.9,
+   "radius": 12,
+   "paired": true
+  },
+  {
+   "road": "ice_lake",
+   "d": 856.5,
+   "radius": 12,
+   "paired": false
+  },
+  {
+   "road": "ice_lake",
+   "d": 958.1,
+   "radius": 12,
+   "paired": false
+  },
+  {
+   "road": "ice_lake",
+   "d": 1059.8,
+   "radius": 12,
+   "paired": true
+  },
+  {
+   "road": "ice_lake",
+   "d": 1161.4,
+   "radius": 12,
+   "paired": false
+  },
+  {
+   "road": "ice_lake",
+   "d": 1263.0,
+   "radius": 12,
+   "paired": false
+  }
+ ],
+ "rewards": {
+  "base_credits": 420,
+  "base_xp": 150,
+  "base_rep": 34,
+  "rep_type": "rally"
+ },
+ "paired_radius": 25,
+ "paired_hold_s": 1.5
+}

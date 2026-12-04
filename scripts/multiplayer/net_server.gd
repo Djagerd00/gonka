@@ -496,6 +496,8 @@ func _start_reward(code: String, job: Dictionary) -> void:
 		"profile_id": profile_id, "mission_id": job["mission_id"], "nonce": job["nonce"],
 		"credits": job["credits"], "xp": job["xp"], "rep": rep, "party_id": job["party_id"],
 		"completed": job["completed"], "time_ms": job["time_ms"], "km": job["km"],
+		"mode": job.get("mode", ""), "quality": clampf(float(job.get("quality", 0.0)), 0.0, 1.0),
+		"party": clampi(int(job.get("party", 1)), 1, 4),
 	}
 	_post_reward(code, job, body, 1)
 

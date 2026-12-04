@@ -26,6 +26,7 @@ var sync: NetCarSync
 ## Missions (M3, online only): world markers, HUD part, results screen.
 var mission_view: MissionView
 var traffic_view: TrafficView
+var sound: SoundDirector
 var mission_hud: MissionHud
 var results: ResultsScreen
 var secrets_view: SecretsView
@@ -44,6 +45,7 @@ var _chunk_nodes := {} # Vector2i -> StaticBody3D (built chunks)
 var _unload_i := 0
 var _terrain_root: Node3D
 var _props: Array[MultiMeshInstance3D] = []
+var _houses: Array[Node3D] = []
 var _loading: CanvasLayer
 var _loading_label: Label
 var _bench_active := false
@@ -82,6 +84,17 @@ func _ready() -> void:
 	add_child(weather)
 	if car != null:
 		weather.setup(env, sun, car, map.get("terrain", {}), Game.net if online else null)
+	if car != null and hud != null and TutorialHints.needed() and not get_meta("fixed_map", false):
+		var tut := TutorialHints.new()
+		tut.name = "Tutorial"
+		add_child(tut)
+		tut.setup(car, hud)
+	if car != null and not Game.is_server:
+		# M8: music, zone ambience, mission cues (no audio work on headless runs).
+		sound = SoundDirector.new()
+		sound.name = "Sound"
+		add_child(sound)
+		sound.setup(car, Game.net if online else null, map.get("terrain", {}))
 	if online and car != null:
 		sync = NetCarSync.new()
 		sync.name = "NetCarSync"
@@ -266,6 +279,8 @@ func _swap_car(car_id: String) -> void:
 		mission_hud.car = car
 	if traffic_view != null:
 		traffic_view.target = car
+	if sound != null:
+		sound.car = car
 	if secrets_view != null:
 		secrets_view.set_car(car)
 	if weather != null:
@@ -352,6 +367,7 @@ func _build_buildings() -> void:
 		house.name = "House_%d" % i
 		house.position = Vector3(x, heightfield.get_height(x, z) - 0.2, z)
 		add_child(house)
+		_houses.append(house)
 		i += 1
 
 
@@ -698,10 +714,22 @@ func _apply_quality(profile_name: String) -> void:
 		var count := m.multimesh.instance_count
 		m.multimesh.visible_instance_count = int(float(count) * density)
 		m.visibility_range_end = view
+	# M8 culling: houses disappear past the view distance (+60 m, they hide in the fog).
+	for h in _houses:
+		_set_view_range(h, view + 60.0)
 	if traffic_view != null:
 		traffic_view.set_quality(profile_name)
 	Events.quality_applied.emit(profile_name)
 	Log.info("world", "quality %s applied (view %.0f m)" % [profile_name, view])
+
+
+static func _set_view_range(n: Node, dist: float) -> void:
+	if n is GeometryInstance3D:
+		var g := n as GeometryInstance3D
+		g.visibility_range_end = dist
+		g.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED # no alpha cost
+	for c in n.get_children():
+		_set_view_range(c, dist)
 
 
 func _on_setting_changed(section: String, key: String, _value: Variant) -> void:

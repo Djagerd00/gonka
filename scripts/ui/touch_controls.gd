@@ -5,6 +5,10 @@ extends Control
 ## same input actions as the keyboard; CarInput only reads actions.
 ## Schemes: "buttons" (default), "tilt" (steer by accelerometer), "stick"
 ## (left half of the screen is a horizontal virtual stick).
+## M8: each pad can be moved (`offsets`, saved as controls/layout); in `edit_mode` a
+## finger drags the pad instead of pressing it (HudEditor).
+
+signal layout_edited
 
 const BASE := {
 	"steer": 150.0, "steer_gap": 26.0,
@@ -18,6 +22,9 @@ var scheme := "buttons"
 var button_scale := 1.0
 ## Controls that must not start a camera drag (pause button...).
 var exclusions: Array[Control] = []
+## action -> Vector2 offset from the default place (GDD §7.1 "позиция перетаскиванием").
+var offsets := {}
+var edit_mode := false
 
 var pads := {} # action -> TouchPad
 var _fingers := {} # finger index -> Dictionary
@@ -52,11 +59,31 @@ func _make_pad(action: String, label_key: String, shape: int, icon: int, tint: C
 	pads[action] = p
 
 
-func configure(p_scheme: String, p_scale: float) -> void:
+func configure(p_scheme: String, p_scale: float, p_layout: Dictionary = {}) -> void:
 	release_all()
 	scheme = p_scheme
 	button_scale = clampf(p_scale, 0.5, 1.5)
+	offsets = layout_from_setting(p_layout)
 	layout()
+
+
+## Settings keep [x, y] lists (ConfigFile-friendly); the pads use Vector2.
+static func layout_from_setting(d: Dictionary) -> Dictionary:
+	var out := {}
+	for k: String in d:
+		var v: Variant = d[k]
+		if v is Array and (v as Array).size() == 2:
+			out[k] = Vector2(float(v[0]), float(v[1]))
+	return out
+
+
+func layout_to_setting() -> Dictionary:
+	var out := {}
+	for k: String in offsets:
+		var v: Vector2 = offsets[k]
+		if v.length() > 0.5:
+			out[k] = [roundf(v.x), roundf(v.y)]
+	return out
 
 
 func set_nitro_fill(v: float) -> void:
@@ -99,6 +126,9 @@ func layout() -> void:
 
 func _place(action: String, pos: Vector2, sz: Vector2, is_shown: bool) -> void:
 	var p: TouchPad = pads[action]
+	pos += offsets.get(action, Vector2.ZERO)
+	if size.x > sz.x and size.y > sz.y:
+		pos = pos.clamp(Vector2.ZERO, size - sz)
 	p.position = pos
 	p.size = sz
 	p.visible = is_shown
@@ -126,6 +156,13 @@ func _finger_down(idx: int, pos: Vector2) -> void:
 		if is_instance_valid(c) and c.is_visible_in_tree() and c.get_global_rect().has_point(pos):
 			return
 	var pad := _pad_at(pos)
+	if pad != null and edit_mode:
+		_fingers[idx] = {"kind": "edit", "pad": pad}
+		pad.pressed = true
+		pad.queue_redraw()
+		return
+	if edit_mode:
+		return
 	if pad != null:
 		_fingers[idx] = {"kind": "pad", "pad": pad}
 		_press(pad)
@@ -145,7 +182,12 @@ func _finger_move(idx: int, pos: Vector2, rel: Vector2) -> void:
 		return
 	var f: Dictionary = _fingers[idx]
 	var kind: String = f["kind"]
-	if kind == "pad":
+	if kind == "edit":
+		var moved: TouchPad = f["pad"]
+		offsets[moved.action] = offsets.get(moved.action, Vector2.ZERO) + rel
+		layout()
+		layout_edited.emit()
+	elif kind == "pad":
 		# Sliding a thumb from one pad to another switches (e.g. left <-> right, gas <-> brake).
 		var pad := _pad_at(pos)
 		var cur: TouchPad = f["pad"]
@@ -167,7 +209,11 @@ func _finger_up(idx: int) -> void:
 	var f: Dictionary = _fingers[idx]
 	_fingers.erase(idx)
 	var kind: String = f["kind"]
-	if kind == "pad":
+	if kind == "edit":
+		var moved: TouchPad = f["pad"]
+		moved.pressed = false
+		moved.queue_redraw()
+	elif kind == "pad":
 		var cur: TouchPad = f["pad"]
 		_release(cur)
 	elif kind == "stick":

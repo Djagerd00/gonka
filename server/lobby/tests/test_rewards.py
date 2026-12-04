@@ -28,7 +28,7 @@ class Clock:
 @pytest.fixture
 def env():
     clock = Clock()
-    lobby = Lobby(Database(":memory:"), GameServer("default", "game.example", 7777), SECRET, clock=clock)
+    lobby = Lobby(Database(":memory:"), GameServer("default", "game.example", 7777), SECRET, clock=clock, achievements=[])
     token, profile = lobby.create_profile("device-reward-0001", "Ann")
     return lobby, clock, token, profile["id"]
 
@@ -115,11 +115,11 @@ def test_validation(env):
 def test_progress_survives_a_lobby_restart(tmp_path):
     """GDD M3 acceptance: after a restart the progress is still there."""
     path = str(tmp_path / "lobby.sqlite3")
-    lobby = Lobby(Database(path), GameServer("default", "h", 7777), SECRET)
+    lobby = Lobby(Database(path), GameServer("default", "h", 7777), SECRET, achievements=[])
     token, profile = lobby.create_profile("device-restart-01", "Ann")
     _reward(lobby, profile["id"], "persist-1")
     lobby.db.close()
-    reopened = Lobby(Database(path), GameServer("default", "h", 7777), SECRET)
+    reopened = Lobby(Database(path), GameServer("default", "h", 7777), SECRET, achievements=[])
     token2, p = reopened.create_profile("device-restart-01")
     assert token2 == token
     assert p["credits"] == 805 and p["level"] == 2 and p["reputation"]["rally"] == 27

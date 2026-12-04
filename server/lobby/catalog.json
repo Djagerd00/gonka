@@ -1,5 +1,5 @@
 {
- "_doc": "Prices and unlock levels the lobby trusts for purchases (GDD \u00a76.3, \u00a76.5). Must match resources/vehicles/*.tres and resources/tuning (checked by tests/test_catalog.gd).",
+ "_doc": "Prices and unlock levels the lobby trusts for purchases (GDD §6.3, §6.5). Must match resources/vehicles/*.tres and resources/tuning (checked by tests/test_catalog.gd).",
  "sell_share": 0.5,
  "cars": {
   "kestrel_gt": {
@@ -76,5 +76,12 @@
    ]
   },
   "rims": 4
+ },
+ "rep_paints": {
+  "street": "#ff2a8a",
+  "rally": "#ff7a00",
+  "offroad": "#6b8e23",
+  "delivery": "#1fd1c1",
+  "cooperation": "#ffd700"
  }
 }

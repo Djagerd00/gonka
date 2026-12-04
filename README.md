@@ -3,7 +3,7 @@
 Кооперативные аркадные покатушки для Android на Godot 4.3+ (GDScript).
 Дизайн-документ — [`docs/GDD.md`](docs/GDD.md) (v1.1). Решения — [`docs/DECISIONS.md`](docs/DECISIONS.md), упрощения — [`docs/CUTS.md`](docs/CUTS.md).
 
-**Состояние:** M0 (каркас), M1 (вождение) и M2 (онлайн-ядро) написаны, CI зелёный; ждут проверки на телефонах. Отчёты: [`docs/reports/M0_M1.md`](docs/reports/M0_M1.md), [`docs/reports/M2.md`](docs/reports/M2.md).
+**Состояние:** этапы M0–M8 написаны (каждый — своя ветка `mN-…`, CI зелёный); ждут проверки на телефонах по [`docs/QA_CHECKLIST.md`](docs/QA_CHECKLIST.md). Отчёты — [`docs/reports/`](docs/reports/).
 
 ## Что нужно
 
@@ -49,11 +49,18 @@ GODOT=/путь/к/godot tools/ci/net_e2e.sh
 - **Через интернет:** поднять лобби и игровой сервер на VPS (`deploy/README.md`, `docker compose up -d`), в игре «Настройки → Для разработчика → Адрес лобби», затем «Создать комнату» / «Войти по коду».
 - Протокол — [`docs/PROTOCOL.md`](docs/PROTOCOL.md), API лобби — [`docs/API.md`](docs/API.md).
 
-## Зона Coastal, гараж (M4)
+## Регион, гараж (M4–M6)
 
-- «Свободная езда» и онлайн открывают зону Coastal (`data/maps/coastal.json`, генератор `tools/maps/gen_coastal.py`).
+- «Свободная езда» и онлайн открывают регион из трёх зон: побережье, лес, горы (`data/maps/region.json`, генератор `tools/maps/gen_region.py`; старая карта зоны A — `coastal.json`).
 - Гараж — из главного меню или на синей площадке в городке; покупки через лобби (`/v1/garage/*`, цены — `server/lobby/catalog.json`).
 - Карта — в паузе; мини-карта — в HUD.
+
+## Живой мир, прогрессия (M7–M8)
+
+- Трафик (`data/traffic.json`) и соперники в кольцевых гонках — `scripts/npc/`. Сервер шлёт только задержки трафика.
+- Достижения (`data/achievements.json` = `server/lobby/achievements.json`) и репутация считает лобби; экран «Достижения» в главном меню.
+- Музыка, звуки зон и сигналы заданий синтезируются (`scripts/audio/`), без файлов звуков.
+- Подсказки новичку в первой поездке, редактор расположения кнопок — в настройках.
 
 ## Задания (M3)
 
@@ -96,6 +103,8 @@ server/lobby/       лобби-сервис FastAPI + SQLite, pytest, Dockerfile
 scripts/multiplayer/ протокол, комнаты, сервер, клиент, интерполяция, синхронизация машин
 scripts/missions/   задания (сервер): Mission, Sprint, Checkpoint Rally, MissionDirector, MissionDef
 scripts/economy/    формулы наград и анти-фарм (GDD §8.3); scripts/progression/ — уровни
+scripts/npc/        трафик (план + сервер + отображение) и NPC-соперники (M7)
+scripts/audio/      процедурная музыка, окружение, звуковые сигналы (M8)
 data/missions/      определения заданий (.json)
 deploy/             docker-compose для VPS (лобби + игровой сервер + HTTPS через Caddy)
 ```

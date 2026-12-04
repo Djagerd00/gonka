@@ -58,3 +58,23 @@ func test_tuning_prices_match_the_lobby() -> void:
 	check_eq(int(local["parts"]["engine"]["base"]), 800, "engine base price")
 	check_eq((local.get("palette", []) as Array).size(), 16, "palette of 16 colours (GDD §6.6)")
 	check_eq(CarMeshGen.RIMS.size(), int(local["rims"]), "every rim style has a mesh")
+	check_eq(JSON.stringify(cat.get("rep_paints")), JSON.stringify(local.get("rep_paints")), "reputation paints")
+	for hex: String in (local["rep_paints"] as Dictionary).values():
+		check(not (local["palette"] as Array).has(hex), "special paint %s is not in the free palette" % hex)
+
+
+## GDD §10.4: at least 20 achievements; the lobby unlocks them from the same file.
+func test_achievements_match_the_lobby() -> void:
+	var a := FileAccess.get_file_as_string("res://data/achievements.json")
+	check_eq(a, FileAccess.get_file_as_string("res://server/lobby/achievements.json"), "lobby copy is identical")
+	var list: Array = (JSON.parse_string(a) as Dictionary)["achievements"]
+	check(list.size() >= 20, "at least 20 achievements (%d)" % list.size())
+	var ids := {}
+	var en := Localization.read_csv("res://data/localization/en.csv")
+	for e: Dictionary in list:
+		var id := String(e["id"])
+		check(not ids.has(id), "unique id %s" % id)
+		ids[id] = true
+		check(float(e["goal"]) > 0.0 and int(e["credits"]) > 0, "%s has a goal and a reward" % id)
+		check(en.has("ACH_%s" % id.to_upper()) and en.has("ACH_%s_DESC" % id.to_upper()), "%s has a name and a description" % id)
+

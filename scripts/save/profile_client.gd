@@ -4,6 +4,9 @@ extends Node
 ## by device_id, rooms by code. The profile token is cached in user://settings.cfg;
 ## the profile itself always comes from the server (GDD §10.5).
 
+## New achievements in a fresher profile (M8); the Game autoload shows them.
+signal achievements_unlocked(ids: PackedStringArray)
+
 var base_url := ""
 var token := ""
 var profile := {}
@@ -57,7 +60,7 @@ func ensure_profile(device_id: String, nickname: String) -> Dictionary:
 	if bool(r["ok"]):
 		var d: Dictionary = r["data"]
 		token = String(d.get("profile_token", ""))
-		profile = d.get("profile", {})
+		set_profile(d.get("profile", {}))
 	return r
 
 
@@ -65,8 +68,40 @@ func ensure_profile(device_id: String, nickname: String) -> Dictionary:
 func garage(action: String, car_id: String) -> Dictionary:
 	var r: Dictionary = await request_json(HTTPClient.METHOD_POST, "/v1/garage/" + action, {"car_id": car_id})
 	if bool(r["ok"]) and r["data"] is Dictionary:
-		profile = r["data"]
+		set_profile(r["data"])
 	return r
+
+
+## Fresh profile from the lobby (after a mission: credits, achievements, reputation).
+func refresh() -> Dictionary:
+	if token == "":
+		return {"ok": false, "status": 0, "error": "no_token", "data": null}
+	var r: Dictionary = await request_json(HTTPClient.METHOD_GET, "/v1/profile")
+	if bool(r["ok"]) and r["data"] is Dictionary:
+		set_profile(r["data"])
+	return r
+
+
+## Replaces the cached profile; reports achievements that were not there before
+## (not on the first load, when everything is "new").
+func set_profile(p: Dictionary) -> void:
+	var had_profile := not profile.is_empty()
+	var before: Array = profile.get("achievements", [])
+	profile = p
+	if not had_profile:
+		return
+	var fresh := PackedStringArray()
+	for id: String in p.get("achievements", []):
+		if not before.has(id):
+			fresh.append(id)
+	if not fresh.is_empty():
+		achievements_unlocked.emit(fresh)
+
+
+## Achievement definitions (data/achievements.json).
+static func achievement_defs() -> Array:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/achievements.json"))
+	return (parsed as Dictionary).get("achievements", []) if parsed is Dictionary else []
 
 
 func owned_cars() -> PackedStringArray:

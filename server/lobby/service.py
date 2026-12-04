@@ -44,12 +44,54 @@ MAX_REWARD_REP = 5_000
 
 
 CATALOG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "catalog.json")
+ACHIEVEMENTS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "achievements.json")
+REP_THRESHOLDS = (100, 300, 700, 1500, 3000)  # GDD §10.3: reputation levels 1..5
+REP_PAINT_LEVEL = 3  # a branch's special paint unlocks at this reputation level
+PERFECT_QUALITY = 0.9
 
 
 def load_catalog(path: str = CATALOG_PATH) -> dict:
     """Prices the lobby trusts (GDD §6.5: purchases are validated by the server)."""
     with open(path, encoding="utf-8") as f:
         return json.load(f)
+
+
+def load_achievements(path: str = ACHIEVEMENTS_PATH) -> list[dict]:
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)["achievements"]
+
+
+def rep_level(points: int) -> int:
+    """Reputation level 0..5 (GDD §10.3)."""
+    return sum(1 for t in REP_THRESHOLDS if int(points) >= t)
+
+
+def stat_values(data: dict) -> dict:
+    """Values the achievements are checked against (GDD §10.4)."""
+    stats = data.get("stats", {})
+    levels = [rep_level(int(data.get("reputation", {}).get(k, 0))) for k in REP_TYPES]
+    tuned_max = any(
+        any(int(c.get("tuning", {}).get(p, 0)) >= 5 for p in ("engine", "suspension", "transmission"))
+        for c in data.get("cars", [])
+    )
+    out = {
+        "missions": int(stats.get("missions", 0)),
+        "records": int(stats.get("records", 0)),
+        "perfect": int(stats.get("perfect", 0)),
+        "party4": int(stats.get("party4", 0)),
+        "level": int(data.get("level", 1)),
+        "cars": len(data.get("cars", [])),
+        "tuned_max": 1 if tuned_max else 0,
+        "painted": 1 if any(c.get("paint") for c in data.get("cars", [])) else 0,
+        "secrets": len(data.get("secrets", [])),
+        "km": float(stats.get("km", 0.0)),
+        "rep_best": max(levels),
+        "rep_min": min(levels),
+        "earned": int(stats.get("earned", 0)),
+    }
+    for mode, n in stats.get("by_mode", {}).items():
+        out["missions:" + mode] = int(n)
+    return out
 
 
 def xp_to_next(level: int) -> int:
@@ -112,12 +154,14 @@ class Lobby:
         server_secret: str,
         clock: Callable[[], float] = time.time,
         catalog: dict | None = None,
+        achievements: list[dict] | None = None,
     ):
         self.db = db
         self.default_server = default_server
         self.server_secret = server_secret
         self.clock = clock
         self.catalog = catalog if catalog is not None else load_catalog()
+        self.achievements = achievements if achievements is not None else load_achievements()
 
     # --- profiles -----------------------------------------------------------
 
@@ -256,6 +300,9 @@ class Lobby:
         completed: bool = False,
         time_ms: int = 0,
         km: float = 0.0,
+        mode: str = "",
+        quality: float = 0.0,
+        party: int = 1,
     ) -> dict:
         """Adds a mission reward computed by a game server (GDD §8.3, appendix B).
 
@@ -309,13 +356,24 @@ class Lobby:
                     found.append(mission_id[7:])
             stats = data.setdefault("stats", {"km": 0.0, "missions": 0, "best_times": {}})
             stats["km"] = round(float(stats.get("km", 0.0)) + float(km), 3)
+            stats["earned"] = int(stats.get("earned", 0)) + got_credits
             record = False
             if completed:
                 stats["missions"] = int(stats.get("missions", 0)) + 1
+                if MISSION_RE.match(mode or ""):
+                    by_mode = stats.setdefault("by_mode", {})
+                    by_mode[mode] = int(by_mode.get(mode, 0)) + 1
+                if float(quality) >= PERFECT_QUALITY:
+                    stats["perfect"] = int(stats.get("perfect", 0)) + 1
+                if int(party) >= MAX_PLAYERS:
+                    stats["party4"] = int(stats.get("party4", 0)) + 1
                 best = stats.setdefault("best_times", {})
                 if time_ms > 0 and (mission_id not in best or int(time_ms) < int(best[mission_id])):
                     record = mission_id in best  # a first finish is not a "new record"
                     best[mission_id] = int(time_ms)
+                    if record:
+                        stats["records"] = int(stats.get("records", 0)) + 1
+            unlocked = self._unlock_achievements(data)
             c.execute("UPDATE profiles SET data = ? WHERE id = ?", (dumps(data), profile_id))
             result = {
                 "ok": True,
@@ -324,6 +382,7 @@ class Lobby:
                 "applied": {"credits": got_credits, "xp": got_xp, "rep": got_rep},
                 "level_up": level_up,
                 "record": record,
+                "achievements": unlocked,
                 "best_ms": int(stats.get("best_times", {}).get(mission_id, 0)),
                 "profile": {"level": level, "xp": cur, "xp_next": xp_to_next(level), "credits": data["credits"]},
             }
@@ -342,8 +401,24 @@ class Lobby:
                 raise LobbyError(401, "bad_token")
             data = loads(row["data"])
             change(data)
+            unlocked = self._unlock_achievements(data)
             c.execute("UPDATE profiles SET data = ? WHERE id = ?", (dumps(data), row["id"]))
-            return self._public(row["id"], data)
+            out = self._public(row["id"], data)
+            out["new_achievements"] = unlocked
+            return out
+
+    def _unlock_achievements(self, data: dict) -> list[str]:
+        """Unlocks reached achievements once and pays their credits (GDD §10.4)."""
+        have = data.setdefault("achievements", [])
+        values = stat_values(data)
+        new = []
+        for a in self.achievements:
+            if a["id"] in have or float(values.get(a["stat"], 0)) < float(a["goal"]):
+                continue
+            have.append(a["id"])
+            data["credits"] = int(data.get("credits", 0)) + int(a["credits"])
+            new.append(a["id"])
+        return new
 
     def _catalog_car(self, car_id: str) -> dict:
         if not CAR_RE.match(car_id or ""):
@@ -449,10 +524,15 @@ class Lobby:
         if not 0 <= int(rims) < int(self.catalog.get("tuning", {}).get("rims", 4)):
             raise LobbyError(400, "bad_rims")
 
+        locked = {v.lower(): k for k, v in self.catalog.get("rep_paints", {}).items()}
+
         def change(data: dict) -> None:
             car = next((c for c in data["cars"] if c.get("id") == car_id), None)
             if car is None:
                 raise LobbyError(403, "car_not_owned")
+            branch = locked.get(color.lower())
+            if branch and rep_level(int(data.get("reputation", {}).get(branch, 0))) < REP_PAINT_LEVEL:
+                raise LobbyError(403, "reputation_too_low")
             car["paint"] = color.lower()
             car["rims"] = int(rims)
 
@@ -532,4 +612,6 @@ class Lobby:
         out = dict(data)
         out["id"] = pid
         out["xp_next"] = xp_to_next(int(data.get("level", 1)))
+        out["reputation_levels"] = {k: rep_level(int(data.get("reputation", {}).get(k, 0))) for k in REP_TYPES}
+        out["stat_values"] = stat_values(data)
         return out

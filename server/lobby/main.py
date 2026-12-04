@@ -15,7 +15,7 @@ from config import Config
 from db import Database
 from service import GameServer, Lobby, LobbyError
 
-VERSION = "2"  # 2 = M3: rewards
+VERSION = "3"  # 3 = M8: achievements, reputation levels; 2 = M3: rewards
 
 
 class ProfileIn(BaseModel):
@@ -73,6 +73,9 @@ class RewardIn(BaseModel):
     completed: bool = False
     time_ms: int = Field(default=0, ge=0)
     km: float = Field(default=0.0, ge=0)
+    mode: str = Field(default="", max_length=32)
+    quality: float = Field(default=0.0, ge=0, le=1)
+    party: int = Field(default=1, ge=1, le=4)
 
 
 class HeartbeatIn(BaseModel):
