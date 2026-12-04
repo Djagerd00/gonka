@@ -50,6 +50,7 @@ var _snap_acc := 0.0
 var _hb_acc := 0.0
 var _world_acc := 0.0
 var _traffic_acc := 0.0
+var _snap_count := 0
 var _clock_ms := 0.0
 var _mission_sent_ms := {} # room code -> server ms of the last mission state
 
@@ -339,13 +340,15 @@ func _flush_roster(room: NetRoom) -> void:
 
 
 func _send_snapshots(now: int) -> void:
+	_snap_count += 1
+	var full := _snap_count % 4 == 0
 	for room: NetRoom in rooms.values():
 		if room.state != NetProtocol.RoomState.DRIVING:
 			continue
 		for s in room.slots:
 			if not s.connected():
 				continue
-			var entries := room.snapshot_entries(s.id)
+			var entries := room.snapshot_entries(s.id, full)
 			if not entries.is_empty():
 				_send(s.peer_id, NetProtocol.snapshot(now, entries), false)
 

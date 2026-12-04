@@ -89,6 +89,19 @@ func test_only_host_starts_and_states_need_driving() -> void:
 	check_eq(snap.size(), 1, "the other player's state is in the snapshot")
 
 
+func test_far_cars_only_in_every_fourth_snapshot() -> void:
+	var r := _room()
+	var a: NetRoom.Slot = r.join("dev:a", 10, "Ann", "pico_city", Color.RED, 176.0, 0)["slot"]
+	var b: NetRoom.Slot = r.join("dev:b", 11, "Bob", "pico_city", Color.BLUE, 176.0, 0)["slot"]
+	r.start(10, "test_track")
+	a.last_state = _st(Vector3.ZERO, 0, 1)
+	b.last_state = _st(Vector3(300, 0, 0), 0, 1)
+	check_eq(r.snapshot_entries(a.id, false).size(), 1, "300 m: in every snapshot")
+	b.last_state = _st(Vector3(450, 0, 0), 0, 1)
+	check_eq(r.snapshot_entries(a.id, false).size(), 0, "450 m: skipped in a light snapshot")
+	check_eq(r.snapshot_entries(a.id, true).size(), 1, "but present in the full one (minimap)")
+
+
 func test_speed_and_teleport_checks() -> void:
 	var r := _room()
 	r.join("dev:a", 10, "Ann", "pico_city", Color.RED, 176.0, 0)

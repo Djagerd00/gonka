@@ -12,6 +12,7 @@ extends RefCounted
 ## server ordered itself (start grid, corrections) are expected at their target.
 
 ## GDD §8.4: speed above max * 1.3 or a jump above 50 m without a reason is a violation.
+const INTEREST_RADIUS := 400.0 # m, GDD §13.2
 const MAX_SPEED_FACTOR := 1.3
 const TELEPORT_DIST := 50.0
 const MAX_VIOLATIONS := 5
@@ -279,10 +280,17 @@ func tick(now_ms: int) -> Array[int]:
 
 
 ## Snapshot entries for one receiver (everyone except `exclude_slot`, ghosts included).
-func snapshot_entries(exclude_slot: int) -> Array:
+## Cars for the viewer's snapshot. Interest management (GDD §13.2): cars farther than
+## INTEREST_RADIUS from the viewer only go into every 4th snapshot (5 Hz), enough for
+## the minimap; `full` = this is such a snapshot.
+func snapshot_entries(exclude_slot: int, full: bool = true) -> Array:
 	var out := []
+	var viewer := find_slot(exclude_slot)
+	var origin: Variant = viewer.last_state.position if viewer != null and viewer.last_state != null else null
 	for s in slots:
 		if s.id != exclude_slot and s.last_state != null:
+			if not full and origin != null and s.last_state.position.distance_to(origin) > INTEREST_RADIUS:
+				continue
 			out.append({"slot": s.id, "ghost": not s.connected(), "state": s.last_state})
 	return out
 
