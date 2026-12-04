@@ -10,13 +10,13 @@ var car: CarController
 var touch: TouchControls
 var speedo: Speedometer
 var debug: DebugOverlay
+## Online missions (M3): panel, countdown, arrow. null offline.
+var mission_hud: MissionHud
 var _pause_btn: Button
 var _toast: Label
 var _toast_time := 0.0
 var _root: Control
 var _net_label: Label
-## Online missions (M3): panel, countdown, arrow. null offline.
-var mission_hud: MissionHud
 
 
 func _ready() -> void:

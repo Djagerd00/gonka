@@ -1,5 +1,7 @@
 # Lobby API v1
 
+В M3 профиль (`GET /v1/profile`, `POST /v1/profile`) дополнительно отдаёт `xp_next` — сколько опыта нужно до следующего уровня (GDD §10.1).
+
 Сервис: `server/lobby/` (FastAPI + SQLite, `uvicorn main:app`). Контракт — GDD приложение B. Ошибки возвращаются как `{"error": "<code>", "message": "..."}`.
 
 ## Для клиента
@@ -32,7 +34,7 @@
 |---|---|---|---|
 | POST | `/internal/verify` | `{join_ticket}` | `{profile_id, nickname, room_code, car_id}` или 403 `bad_ticket` |
 | POST | `/internal/heartbeat` | `{server_id, host, port, rooms: [{code, players}]}` | `{ok, active_rooms}`. Каждые 10 с; комнаты с игроками продлеваются |
-| POST | `/internal/apply_reward` | — | 501, этап M3 |
+| POST | `/internal/apply_reward` | `{profile_id, mission_id, nonce, credits, xp, rep: {тип: n}, party_id, completed, time_ms, km}` | `{ok, duplicate, farm_factor, applied: {credits, xp, rep}, level_up, profile: {level, xp, xp_next, credits}}`. Идемпотентно по `nonce` (повтор возвращает тот же ответ, 409 — nonce чужого профиля). Анти-фарм: успешные прохождения того же задания этим профилем за 30 мин → ×0.5, затем ×0.25. Пределы за одну награду: 50 000 Cr, 20 000 XP, 5 000 репутации; типы репутации: street, rally, offroad, delivery, cooperation. 404 `unknown_profile` |
 | POST | `/internal/purchase` | — | 501, этапы M4/M5 |
 
 Новая комната назначается наименее загруженному серверу, который присылал heartbeat за последние 30 с (не больше 8 комнат на сервер). Если таких нет — серверу по умолчанию из `RB_GAME_HOST` / `RB_GAME_PORT`.

@@ -49,6 +49,13 @@ GODOT=/путь/к/godot tools/ci/net_e2e.sh
 - **Через интернет:** поднять лобби и игровой сервер на VPS (`deploy/README.md`, `docker compose up -d`), в игре «Настройки → Для разработчика → Адрес лобби», затем «Создать комнату» / «Войти по коду».
 - Протокол — [`docs/PROTOCOL.md`](docs/PROTOCOL.md), API лобби — [`docs/API.md`](docs/API.md).
 
+## Задания (M3)
+
+- В мире светятся круги старта: оранжевый — «Береговое ралли» (2–4 игрока, каждая 3-я точка парная), бирюзовый — «Береговой спринт» (1–4). Все игроки комнаты встают в круг и останавливаются → отсчёт → старт с решётки.
+- Награды (кредиты, опыт, репутация) считает сервер по GDD §8.3 и сохраняет лобби; уровень и кредиты видны в главном меню. Без лобби (Wi-Fi) награда показывается, но не сохраняется.
+- Новое задание = новый файл в `data/missions/` (формат — приложение A GDD; точки можно задавать расстоянием по дороге).
+- Ручные проверки — `docs/QA_CHECKLIST.md`, раздел M3; отчёт — `docs/reports/M3.md`.
+
 ## Сборка APK
 
 Проще всего — GitHub Actions: workflow **build-apk** запускается на пуш в `main` и ветки `m*`
@@ -81,6 +88,9 @@ tests/              headless-тесты (run_all.gd)
 server/game/        точка входа выделенного сервера + Dockerfile
 server/lobby/       лобби-сервис FastAPI + SQLite, pytest, Dockerfile
 scripts/multiplayer/ протокол, комнаты, сервер, клиент, интерполяция, синхронизация машин
+scripts/missions/   задания (сервер): Mission, Sprint, Checkpoint Rally, MissionDirector, MissionDef
+scripts/economy/    формулы наград и анти-фарм (GDD §8.3); scripts/progression/ — уровни
+data/missions/      определения заданий (.json)
 deploy/             docker-compose для VPS (лобби + игровой сервер + HTTPS через Caddy)
 ```
 
@@ -89,4 +99,4 @@ deploy/             docker-compose для VPS (лобби + игровой се�
 - Весь текст интерфейса — через `tr("KEY")` и `data/localization/*.csv`; кириллица в коде запрещена тестом.
 - `print()` только в `scripts/core/log.gd`, остальное — `Log.info/warn/error`.
 - Новая машина = новый `.tres` в `resources/vehicles/`; числа из таблицы GDD §6.3 проверяет тест.
-- Ветка на этап (`m0-skeleton`, `m1-driving`, `m2-online`, …), маленькие коммиты.
+- Ветка на этап (`m0-skeleton`, `m1-driving`, `m2-online`, `m3-missions`, …), маленькие коммиты.
