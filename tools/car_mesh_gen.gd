@@ -189,7 +189,8 @@ static func _build_hatch(s: Dictionary, paint: SurfaceTool, glass: SurfaceTool, 
 		for z: float in [roof_fz + 0.15, hl - roof_back - 0.25]:
 			MeshKit.box(trim, Vector3(0.0, roof + 0.16, z), Vector3(width - 0.5, 0.05, 0.06), Color.WHITE)
 		for side: float in [-1.0, 1.0]:
-			MeshKit.box(trim, Vector3(side * (hw - 0.3), roof + 0.16, (roof_fz + hl - roof_back) * 0.5), Vector3(0.05, 0.05, hl - roof_back - roof_fz), Color.WHITE)
+			MeshKit.box(trim, Vector3(side * (hw - 0.3), roof + 0.16, (roof_fz + hl - roof_back) * 0.5),
+				Vector3(0.05, 0.05, hl - roof_back - roof_fz), Color.WHITE)
 	if bool(s["bullbar"]):
 		MeshKit.box(trim, Vector3(0.0, bottom + 0.45, -hl - 0.12), Vector3(width - 0.4, 0.5, 0.08), Color.WHITE)
 	if bool(s["hood_scoop"]):
