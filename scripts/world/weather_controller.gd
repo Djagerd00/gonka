@@ -106,7 +106,8 @@ func _apply() -> void:
 	var day_t := clampf((hours - 6.0) / 13.0, 0.0, 1.0)
 	var elev := sin(day_t * PI) * 62.0 + 8.0
 	sun.rotation_degrees = Vector3(-elev if night < 1.0 else -60.0, -38.0 + (day_t - 0.5) * 120.0, 0.0)
-	sun.light_color = _mix(_mix(pal["sun_color"], Color(1.0, 0.6, 0.35), clampf(1.0 - absf(day_t - 0.5) * 6.0, 0.0, 0.0) + _dawn(hours)), np["sun_color"], night)
+	var warm := _mix(pal["sun_color"], Color(1.0, 0.6, 0.35), _dawn(hours)) # orange at dawn and dusk
+	sun.light_color = _mix(warm, np["sun_color"], night)
 	sun.light_energy = lerpf(float(pal["sun_energy"]) * (1.0 - overcast), float(np["sun_energy"]), night)
 	_update_particles()
 	_update_headlight(night > 0.4 or effective == "fog")

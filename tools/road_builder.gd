@@ -208,7 +208,8 @@ static func _build_surface(st: SurfaceTool, road: Road) -> void:
 			var b_in := b.pos + b.right * hw * side
 			var a_sh := a.pos + a.right * (hw + SHOULDER) * side + Vector3(0.0, -0.04, 0.0)
 			var b_sh := b.pos + b.right * (hw + SHOULDER) * side + Vector3(0.0, -0.04, 0.0)
-			MeshKit.quad(st, a_in, a_sh, b_sh, b_in, SHOULDER_COLOR if road.surface == "asphalt" else SURFACE_COLORS.get(road.surface, SHOULDER_COLOR).darkened(0.1), Vector3.UP)
+			var shoulder: Color = SHOULDER_COLOR if road.surface == "asphalt" else SURFACE_COLORS.get(road.surface, SHOULDER_COLOR).darkened(0.1)
+			MeshKit.quad(st, a_in, a_sh, b_sh, b_in, shoulder, Vector3.UP)
 			var a_sk := a.pos + a.right * (hw + SHOULDER + SKIRT_OUT) * side + Vector3(0.0, -SKIRT_DOWN, 0.0)
 			var b_sk := b.pos + b.right * (hw + SHOULDER + SKIRT_OUT) * side + Vector3(0.0, -SKIRT_DOWN, 0.0)
 			var out := a.right * side + Vector3.UP * 0.6
