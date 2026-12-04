@@ -48,10 +48,10 @@ func test_lan_host_room_and_online_world() -> void:
 	Game.net.send_start(Game.DEFAULT_MAP)
 	var world_loaded := func() -> bool:
 		var cur := get_tree().current_scene
-		return cur != null and cur.scene_file_path == Game.SCENE_TEST_TRACK and cur.get("car") != null
+		return cur != null and cur.scene_file_path == Game.SCENE_WORLD and cur.get("car") != null
 	check(await _until(world_loaded, 15000), "START loads the driving world")
 	var world := get_tree().current_scene
-	if world != null and world.scene_file_path == Game.SCENE_TEST_TRACK:
+	if world != null and world.scene_file_path == Game.SCENE_WORLD:
 		check(bool(world.get("online")), "world runs in online mode")
 		check(world.get("sync") != null, "NetCarSync attached")
 		await wait_physics(30)

@@ -6,9 +6,11 @@ extends Node
 const VERSION := "0.3.0-m3"
 const SCENE_MENU := "res://scenes/ui/main_menu.tscn"
 const SCENE_TEST_TRACK := "res://scenes/world/test_track.tscn"
+## The drive world (M4): one scene, the map comes from world_map.
+const SCENE_WORLD := "res://scenes/world/world.tscn"
 const SCENE_ONLINE := "res://scenes/lobby/online_menu.tscn"
 const SCENE_ROOM := "res://scenes/lobby/room.tscn"
-const DEFAULT_MAP := "test_track"
+const DEFAULT_MAP := "coastal"
 
 ## Bus layout from GDD §11. Engine and Ambient are mixed under SFX.
 const AUDIO_BUSES := [
@@ -19,6 +21,8 @@ const AUDIO_BUSES := [
 ]
 
 var selected_car_id := "pico_city"
+## Map the world scene builds (data/maps/<id>.json).
+var world_map := DEFAULT_MAP
 var is_server := false
 var net: NetClient
 var profile: ProfileClient
@@ -59,6 +63,12 @@ func goto_menu() -> void:
 func goto_test_track() -> void:
 	get_tree().paused = false
 	_change_scene(SCENE_TEST_TRACK)
+
+
+func goto_world(map_id: String = DEFAULT_MAP) -> void:
+	world_map = map_id
+	get_tree().paused = false
+	_change_scene(SCENE_WORLD)
 
 
 func goto_online_menu(notice: String = "") -> void:
@@ -145,11 +155,11 @@ static func local_ipv4() -> PackedStringArray:
 	return out
 
 
-func _on_drive_started(_map_id: String) -> void:
+func _on_drive_started(map_id: String) -> void:
 	# After a reconnect the server repeats STARTED; do not reload a world that is already running.
 	var cur := get_tree().current_scene
-	if cur == null or cur.scene_file_path != SCENE_TEST_TRACK:
-		goto_test_track()
+	if cur == null or cur.scene_file_path != SCENE_WORLD or world_map != map_id:
+		goto_world(map_id)
 
 
 func _on_net_gave_up() -> void:

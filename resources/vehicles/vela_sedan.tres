@@ -1,0 +1,55 @@
+[gd_resource type="Resource" script_class="VehicleDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_def.gd" id="1_vdef"]
+
+[resource]
+script = ExtResource("1_vdef")
+id = "vela_sedan"
+display_name_key = "CAR_VELA_SEDAN"
+category = "street"
+price = 3500
+unlock_level = 1
+mass_kg = 1350.0
+top_speed_kph = 185.0
+accel_0_100_s = 7.5
+engine_power = 300.0
+brake_force = 1.05
+drive = "FWD"
+gear_ratios = PackedFloat32Array(3.3, 2.0, 1.4, 1.08, 0.88, 0.74)
+idle_rpm = 900.0
+redline_rpm = 6200.0
+nitro_efficiency = 1.0
+steering_max_deg = 33.0
+steering_speed = 0.95
+grip_front = 1.02
+grip_rear = 1.1
+stability = 0.85
+drift_assist = 0.7
+offroad_ability = 0.3
+suspension_stiffness = 1.7
+suspension_damping = 0.42
+ride_height = 0.3
+wheel_radius = 0.31
+wheel_width = 0.21
+wheelbase = 2.7
+track_width = 1.52
+mount_height = 0.0
+body_size = Vector3(1.76, 1.2, 4.5)
+body_center = Vector3(0, 0.25, 0)
+center_of_mass = Vector3(0, -0.22, -0.05)
+mesh_style = "sedan"
+body_shape = {
+"roof": 0.88,
+"roof_back": 1.05,
+"glass_back": 0.85,
+"windshield_z": -0.55,
+"roof_front_z": -0.05
+}
+color_slots = PackedColorArray(0.29, 0.5, 0.78, 1, 0.14, 0.14, 0.16, 1)
+engine_sound_profile = {
+"cylinders": 4,
+"harmonics": [1.0, 0.45, 0.25, 0.12, 0.06],
+"lope": 0.04,
+"noise": 0.04,
+"volume": 0.9
+}

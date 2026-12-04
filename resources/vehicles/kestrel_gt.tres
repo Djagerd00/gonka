@@ -1,0 +1,59 @@
+[gd_resource type="Resource" script_class="VehicleDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_def.gd" id="1_vdef"]
+
+[resource]
+script = ExtResource("1_vdef")
+id = "kestrel_gt"
+display_name_key = "CAR_KESTREL_GT"
+category = "sport"
+price = 18000
+unlock_level = 4
+mass_kg = 1300.0
+top_speed_kph = 225.0
+accel_0_100_s = 5.5
+engine_power = 520.0
+brake_force = 1.25
+drive = "RWD"
+gear_ratios = PackedFloat32Array(3.1, 2.1, 1.55, 1.2, 0.98, 0.82)
+idle_rpm = 900.0
+redline_rpm = 7600.0
+nitro_efficiency = 1.0
+steering_max_deg = 32.0
+steering_speed = 1.25
+grip_front = 1.1
+grip_rear = 1.06
+stability = 0.7
+drift_assist = 0.4
+offroad_ability = 0.2
+suspension_stiffness = 2.3
+suspension_damping = 0.45
+ride_height = 0.24
+wheel_radius = 0.32
+wheel_width = 0.24
+wheelbase = 2.55
+track_width = 1.56
+mount_height = 0.0
+body_size = Vector3(1.8, 1.05, 4.3)
+body_center = Vector3(0, 0.2, 0)
+center_of_mass = Vector3(0, -0.25, 0.05)
+mesh_style = "coupe"
+body_shape = {
+"roof": 0.68,
+"hood": 0.28,
+"belt": 0.22,
+"roof_back": 0.85,
+"glass_back": 0.45,
+"windshield_z": -0.1,
+"roof_front_z": 0.35,
+"hood_front": 0.18,
+"ducktail": 0.1
+}
+color_slots = PackedColorArray(0.85, 0.12, 0.14, 1, 0.08, 0.08, 0.09, 1)
+engine_sound_profile = {
+"cylinders": 6,
+"harmonics": [1.0, 0.6, 0.4, 0.25, 0.15],
+"lope": 0.03,
+"noise": 0.05,
+"volume": 1.0
+}

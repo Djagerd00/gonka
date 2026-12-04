@@ -16,12 +16,12 @@ enum Phase { IDLE = 0, LOBBY = 1, COUNTDOWN = 2, RUNNING = 3, FINISHING = 4, RES
 enum Outcome { NONE = 0, SUCCESS = 1, FAIL_TIME = 2, FAIL_TEAM = 3 }
 enum Ev {
 	CHECKPOINT = 1, FINISHED = 2, GO = 3, REJECTED = 4, PAIRED = 5,
-	PAUSED = 6, RESUMED = 7, ABORTED = 8, DROPPED = 9,
+	PAUSED = 6, RESUMED = 7, ABORTED = 8, DROPPED = 9, CARGO_BROKEN = 10, LAP = 11,
 }
 ## Player bits in the state message.
 enum Bit { IN_TEAM = 1, IN_ZONE = 2, FINISHED = 4, DROPPED = 8, IN_PAIR = 16, REJECTED = 32 }
 ## Result row status.
-enum Status { OK = 0, DNF = 1, QUIT = 2, REJECTED = 3 }
+enum Status { OK = 0, DNF = 1, QUIT = 2, REJECTED = 3, BROKEN = 4 }
 
 const COUNTDOWN_MS := 3000
 const LOBBY_HOLD_MS := 1000 # everyone stopped in the zone for 1 s starts the countdown
@@ -90,6 +90,8 @@ class Member:
 	var paired_taken := 0
 	var retry := false
 	var dismissed := false
+	## Mode-specific values (delivery cargo, circuit lap...).
+	var extra := {}
 	var reward := {}
 	var applied := {}
 
@@ -214,7 +216,7 @@ func state() -> Dictionary:
 			bits |= Bit.REJECTED
 		if _mode_in_pair(m):
 			bits |= Bit.IN_PAIR
-		players.append({"slot": sid, "next": m.next_cp, "bits": bits, "finish_ms": m.finish_ms})
+		players.append({"slot": sid, "next": m.next_cp, "bits": bits, "finish_ms": m.finish_ms, "cargo": _mode_cargo(m)})
 	for sid in _zone_slots:
 		if not seen.has(sid):
 			players.append({"slot": sid, "next": 0, "bits": Bit.IN_ZONE, "finish_ms": 0})
@@ -470,7 +472,7 @@ func scores_of(m: Member) -> Dictionary:
 	var paired_frac := float(m.paired_taken) / float(paired_total) if paired_total > 0 else 0.0
 	return {
 		"time": Rewards.time_score(float(member_time_ms(m)) / 1000.0, def.gold_time_s, def.time_limit_s),
-		"care": Rewards.care_score(m.resets),
+		"care": _mode_care(m),
 		"teamwork": Rewards.teamwork_score(party_size, float(m.near_ms) / sampled, paired_frac),
 		"route": Rewards.route_score(float(m.offroad_ms) / sampled),
 	}
@@ -490,6 +492,8 @@ func _enter_results() -> void:
 		var status := Status.OK
 		if m.rejected:
 			status = Status.REJECTED
+		elif bool(m.extra.get("broken", false)):
+			status = Status.BROKEN
 		elif m.quit or m.dropped:
 			status = Status.QUIT
 		elif not (m.finished or (def.is_rally() and outcome == Outcome.SUCCESS)):
@@ -507,6 +511,7 @@ func _enter_results() -> void:
 			"saved": bool(a.get("saved", false)), "level_up": bool(a.get("level_up", false)),
 			"level": int(a.get("level", 0)), "credits_total": int(a.get("credits_total", 0)),
 			"xp_now": int(a.get("xp_now", 0)), "xp_next": int(a.get("xp_next", 0)),
+			"place": _mode_place(m),
 		})
 	results = {
 		"mission_id": def.id, "run_id": run_id, "outcome": outcome, "time_ms": elapsed_ms,
@@ -626,3 +631,17 @@ func _mode_hold_ms() -> int:
 
 func _mode_in_pair(_m: Member) -> bool:
 	return false
+
+
+func _mode_care(m: Member) -> float:
+	return Rewards.care_score(m.resets)
+
+
+## Cargo integrity 0..100 for the HUD (255 = no cargo).
+func _mode_cargo(_m: Member) -> int:
+	return 255
+
+
+## Finishing position (circuit), 0 = not ranked.
+func _mode_place(_m: Member) -> int:
+	return 0

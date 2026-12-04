@@ -6,6 +6,9 @@ extends Node3D
 
 @export_file("*.json") var map_path := "res://data/maps/test_track.json"
 
+## Chunks closer than this to the spawn are built before the world shows (metres).
+const STREAM_NOW := 300.0
+
 var map: Dictionary = {}
 var roads: Array = [] # Array of RoadBuilder.Road
 var heightfield: TerrainBuilder.Heightfield
@@ -22,19 +25,29 @@ var sync: NetCarSync
 var mission_view: MissionView
 var mission_hud: MissionHud
 var results: ResultsScreen
+var secrets_view: SecretsView
+
+## M4: places (garage, workshop, gas, parking) and secrets of the map.
+var places: Array = []
+var secrets: Array = []
 
 var _chunks: Array[MeshInstance3D] = []
+## Terrain chunks still to build (streaming, nearest to the car first).
+var _chunk_queue: Array[Vector2i] = []
+var _terrain_root: Node3D
 var _props: Array[MultiMeshInstance3D] = []
 var _loading: CanvasLayer
 var _loading_label: Label
 var _bench_active := false
 var _bench_time := 0.0
 var _bench_frames := 0
-var _quality := "medium"
+var _quality := ""
 
 
 func _ready() -> void:
 	online = Game.net != null and Game.net.is_online()
+	if Game.world_map != "" and not get_meta("fixed_map", false):
+		map_path = "res://data/maps/%s.json" % Game.world_map
 	_show_loading()
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -50,6 +63,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	_build_terrain()
 	_build_buildings()
+	_build_places()
 	_build_props()
 	_spawn_player()
 	_build_ui()
@@ -100,12 +114,67 @@ func _build_roads() -> void:
 		add_child(road.node)
 
 
+## Height field (cached in user://), chunks near the spawn now, the rest streamed in
+## _process nearest-first (GDD §5.1).
 func _build_terrain() -> void:
-	var result := TerrainBuilder.build(map.get("terrain", {}), roads)
-	var node: Node3D = result["node"]
-	heightfield = result["heightfield"]
-	_chunks.assign(result["chunks"])
-	add_child(node)
+	var params: Dictionary = map.get("terrain", {})
+	var key := TerrainBuilder.cache_key_for(params, map.get("roads", []))
+	heightfield = TerrainBuilder.compute(params, roads, key)
+	_terrain_root = Node3D.new()
+	_terrain_root.name = "Terrain"
+	add_child(_terrain_root)
+	var spawn := _spawn_transform().origin
+	var keys := TerrainBuilder.chunk_keys(params, heightfield)
+	keys.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return TerrainBuilder.chunk_center(params, heightfield, a).distance_squared_to(spawn) \
+			< TerrainBuilder.chunk_center(params, heightfield, b).distance_squared_to(spawn))
+	for k in keys:
+		if TerrainBuilder.chunk_center(params, heightfield, k).distance_to(Vector3(spawn.x, 0.0, spawn.z)) < STREAM_NOW:
+			_add_chunk(k)
+		else:
+			_chunk_queue.append(k)
+
+
+func _add_chunk(k: Vector2i) -> void:
+	var body := TerrainBuilder.build_chunk(map.get("terrain", {}), heightfield, k, roads)
+	_terrain_root.add_child(body)
+	var mi: MeshInstance3D = body.get_node("Mesh")
+	_chunks.append(mi)
+	if _quality != "":
+		var prof := QualityProfiles.get_profile(_quality)
+		mi.visibility_range_end = float(prof.get("view_distance", 250.0)) + 96.0
+
+
+## Streams the remaining chunks, nearest to the car first, a couple per frame.
+func _stream_chunks() -> void:
+	if _chunk_queue.is_empty() or car == null:
+		return
+	var params: Dictionary = map.get("terrain", {})
+	var p := car.global_position
+	var best := 0
+	var best_d := INF
+	for i in _chunk_queue.size():
+		var d := TerrainBuilder.chunk_center(params, heightfield, _chunk_queue[i]).distance_squared_to(Vector3(p.x, 0.0, p.z))
+		if d < best_d:
+			best_d = d
+			best = i
+	_add_chunk(_chunk_queue[best])
+	_chunk_queue.remove_at(best)
+
+
+## Garage, workshop, gas station, parking (GDD §5.2 "гараж/мастерская как места") and
+## secret markers. Places are flat pads next to the roads with a small building.
+func _build_places() -> void:
+	places = map.get("places", [])
+	secrets = map.get("secrets", [])
+	for pl: Dictionary in places:
+		var pos: Array = pl["pos"]
+		var x := float(pos[0])
+		var z := float(pos[1])
+		var node := PlaceBuilder.build(String(pl["type"]), float(pl.get("radius", 9.0)), tr("PLACE_" + String(pl["type"]).to_upper()))
+		node.name = "Place_" + String(pl["id"])
+		node.position = Vector3(x, heightfield.get_height(x, z), z)
+		add_child(node)
 
 
 func _build_buildings() -> void:
@@ -198,8 +267,11 @@ func _spawn_player() -> void:
 func _spawn_transform() -> Transform3D:
 	if roads.is_empty():
 		return Transform3D(Basis.IDENTITY, Vector3(0, 2, 0))
-	var road: RoadBuilder.Road = roads[0]
 	var spawn: Dictionary = map.get("spawn", {})
+	var road: RoadBuilder.Road = roads[0]
+	for r: RoadBuilder.Road in roads:
+		if r.id == String(spawn.get("road", "")):
+			road = r
 	var dist := float(spawn.get("distance", 10.0))
 	if online:
 		var resume := Game.net.resume_state
@@ -257,6 +329,28 @@ func _setup_missions() -> void:
 	)
 	sync.grid_teleported.connect(_snap_camera_later)
 	_update_controls()
+	secrets_view = SecretsView.new()
+	secrets_view.name = "Secrets"
+	add_child(secrets_view)
+	var found: Array = Game.profile.profile.get("secrets", []) if Game.profile != null else []
+	secrets_view.setup(secrets, heightfield, car, found)
+	net.secret_found.connect(_on_secret_found)
+
+
+func _on_secret_found(id: String, credits: int, duplicate: bool, saved: bool) -> void:
+	secrets_view.mark_found(id)
+	if duplicate:
+		Events.toast.emit(tr("SECRET_ALREADY"))
+		return
+	var text := tr("SECRET_FOUND") % credits
+	if not saved:
+		text += "\n" + tr("RESULTS_NOT_SAVED")
+	elif Game.profile != null and not Game.profile.profile.is_empty():
+		Game.profile.profile["credits"] = int(Game.profile.profile.get("credits", 0)) + credits
+		var list: Array = Game.profile.profile.get("secrets", [])
+		list.append(id)
+		Game.profile.profile["secrets"] = list
+	Events.toast.emit(text)
 
 
 ## Controls are locked during the 3-2-1 countdown on the start grid and while paused.
@@ -274,7 +368,7 @@ func _update_controls() -> void:
 	pause_menu.set_mission_active(in_mission)
 
 
-func _on_mission_event(kind: int, slot: int, _cp: int, _ms: int) -> void:
+func _on_mission_event(kind: int, slot: int, cp: int, _ms: int) -> void:
 	var net: NetClient = Game.net
 	var mine := slot == net.slot
 	var nick := String(net.player(slot).get("nickname", "?"))
@@ -296,6 +390,10 @@ func _on_mission_event(kind: int, slot: int, _cp: int, _ms: int) -> void:
 			text = tr("MISSION_EV_ABORTED")
 		Mission.Ev.DROPPED:
 			text = tr("MISSION_EV_DROPPED") % nick if not mine else ""
+		Mission.Ev.CARGO_BROKEN:
+			text = tr("MISSION_EV_CARGO_BROKEN") if mine else tr("MISSION_EV_CARGO_BROKEN_OTHER") % nick
+		Mission.Ev.LAP:
+			text = tr("MISSION_EV_LAP") % (cp + 1) if mine else ""
 	if text != "":
 		Events.toast.emit(text)
 
@@ -313,8 +411,17 @@ func _snap_camera_later() -> void:
 func respawn() -> void:
 	if car == null or roads.is_empty():
 		return
+	# Nearest point over all roads of the map.
 	var road: RoadBuilder.Road = roads[0]
-	var idx := road.nearest_index(car.global_position)
+	var idx := 0
+	var best := INF
+	for r: RoadBuilder.Road in roads:
+		var i := r.nearest_index(car.global_position)
+		var d := r.samples[i].pos.distance_squared_to(car.global_position)
+		if d < best:
+			best = d
+			road = r
+			idx = i
 	car.teleport(road.transform_at(idx, 0.9))
 	Events.toast.emit(tr("TOAST_CAR_RESET"))
 	# The teleport is applied inside the next physics step; snap the camera after it.
@@ -404,6 +511,7 @@ func _start_benchmark_if_needed() -> void:
 
 
 func _process(delta: float) -> void:
+	_stream_chunks()
 	if not _bench_active:
 		return
 	_bench_time += delta

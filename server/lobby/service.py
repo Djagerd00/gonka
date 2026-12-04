@@ -291,6 +291,10 @@ class Lobby:
             reputation = data.setdefault("reputation", {})
             for kind, amount in got_rep.items():
                 reputation[kind] = int(reputation.get(kind, 0)) + amount
+            if mission_id.startswith("secret_"):
+                found = data.setdefault("secrets", [])
+                if mission_id[7:] not in found:
+                    found.append(mission_id[7:])
             stats = data.setdefault("stats", {"km": 0.0, "missions": 0, "best_times": {}})
             stats["km"] = round(float(stats.get("km", 0.0)) + float(km), 3)
             if completed:

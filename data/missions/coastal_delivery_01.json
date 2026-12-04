@@ -1,0 +1,67 @@
+{
+ "id": "coastal_delivery_01",
+ "type": "delivery",
+ "map": "coastal",
+ "zone": "coastal",
+ "name_key": "MISSION_COASTAL_DELIVERY_01",
+ "min_players": 1,
+ "max_players": 4,
+ "difficulty": 2,
+ "time_limit_s": 101,
+ "gold_time_s": 56,
+ "start": {
+  "road": "harbor_st",
+  "d": 95,
+  "reverse": true,
+  "radius": 16
+ },
+ "checkpoints": [
+  {
+   "road": "harbor_st",
+   "d": 5.0,
+   "radius": 12
+  },
+  {
+   "road": "town_loop",
+   "d": 158.3,
+   "radius": 12
+  },
+  {
+   "road": "town_loop",
+   "d": 300.7,
+   "radius": 12
+  },
+  {
+   "road": "town_loop",
+   "d": 443.0,
+   "radius": 12
+  },
+  {
+   "road": "hill_road",
+   "d": 150.0,
+   "radius": 12
+  },
+  {
+   "road": "hill_road",
+   "d": 300.0,
+   "radius": 12
+  },
+  {
+   "road": "hill_road",
+   "d": 450.0,
+   "radius": 12
+  },
+  {
+   "road": "hill_road",
+   "d": 600.0,
+   "radius": 12
+  }
+ ],
+ "rewards": {
+  "base_credits": 300,
+  "base_xp": 90,
+  "base_rep": 22,
+  "rep_type": "delivery"
+ },
+ "cargo": "urgent"
+}

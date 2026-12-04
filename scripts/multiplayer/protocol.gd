@@ -7,7 +7,7 @@ extends RefCounted
 enum Msg {
 	JOIN = 1, STATE = 2, LEAVE = 3, PING = 4, READY = 5, START = 6, MISSION_CMD = 7,
 	JOIN_OK = 129, JOIN_FAIL = 130, ROSTER = 131, SNAPSHOT = 132, PONG = 133, EVENT = 134, WORLD = 135, STARTED = 136,
-	MISSION = 137, MISSION_EVENT = 138, RESULTS = 139,
+	MISSION = 137, MISSION_EVENT = 138, RESULTS = 139, SECRET = 140,
 }
 enum Fail { NONE = 0, BAD_VERSION = 1, BAD_TICKET = 2, ROOM_FULL = 3, NO_ROOM = 4, SERVER_FULL = 5, KICKED = 6, TIMEOUT = 7 }
 ## MISSION_GRID: the server puts the car on the start grid (same handling as CORRECTION).
@@ -17,7 +17,7 @@ enum MissionCmd { QUIT = 1, RETRY = 2, DISMISS = 3 }
 enum Flag { THROTTLE = 1, BRAKE = 2, NITRO = 4, DRIFT = 8, GROUNDED = 16, DAMAGE = 32, TELEPORT = 64, REVERSE = 128 }
 enum RoomState { LOBBY = 0, DRIVING = 1 }
 
-const VERSION := 2 # 2 = M3 missions
+const VERSION := 3 # 2 = M3 missions, 3 = M4 delivery/circuit/secrets/garage
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 4
 const STATE_HZ := 20 # client -> server (GDD §13.2)
@@ -136,7 +136,13 @@ static func mission_state(st: Dictionary) -> PackedByteArray:
 	w.u8(players.size())
 	for p: Dictionary in players:
 		w.u8(int(p["slot"])).u8(int(p.get("next", 0))).u8(int(p.get("bits", 0))).u32(int(p.get("finish_ms", 0)))
+		w.u8(clampi(int(p.get("cargo", 255)), 0, 255))
 	return w.bytes()
+
+
+## A secret was found: credits granted (0 if it was found before), flags 1 = duplicate, 2 = saved.
+static func secret(id: String, credits: int, duplicate: bool, saved: bool) -> PackedByteArray:
+	return NetWriter.new().u8(Msg.SECRET).str8(id).u32(credits).u8((1 if duplicate else 0) | (2 if saved else 0)).bytes()
 
 
 static func mission_event(kind: int, slot: int, cp: int, ms: int) -> PackedByteArray:
@@ -160,7 +166,7 @@ static func results(r: Dictionary) -> PackedByteArray:
 		w.u8(clampi(roundi(float(row.get("farm", 1.0)) * 100.0), 0, 255))
 		var flags := (1 if bool(row.get("saved", false)) else 0) | (2 if bool(row.get("level_up", false)) else 0)
 		w.u8(flags).u8(int(row.get("level", 0))).u32(int(row.get("credits_total", 0)))
-		w.u32(int(row.get("xp_now", 0))).u32(int(row.get("xp_next", 0)))
+		w.u32(int(row.get("xp_now", 0))).u32(int(row.get("xp_next", 0))).u8(int(row.get("place", 0)))
 	return w.bytes()
 
 
@@ -202,6 +208,12 @@ static func decode(data: PackedByteArray) -> Dictionary:
 			m["ms"] = r.u32()
 		Msg.RESULTS:
 			_read_results(r, m)
+		Msg.SECRET:
+			m["id"] = r.str8()
+			m["credits"] = r.u32()
+			var f := r.u8()
+			m["duplicate"] = (f & 1) != 0
+			m["saved"] = (f & 2) != 0
 		Msg.JOIN_OK:
 			m["slot"] = r.u8()
 			m["room_code"] = r.str8()
@@ -273,7 +285,7 @@ static func _read_mission(r: NetReader, m: Dictionary) -> void:
 	var n := r.u8()
 	var players: Array[Dictionary] = []
 	for _i in n:
-		players.append({"slot": r.u8(), "next": r.u8(), "bits": r.u8(), "finish_ms": r.u32()})
+		players.append({"slot": r.u8(), "next": r.u8(), "bits": r.u8(), "finish_ms": r.u32(), "cargo": r.u8()})
 	m["players"] = players
 
 
@@ -307,5 +319,6 @@ static func _read_results(r: NetReader, m: Dictionary) -> void:
 		row["credits_total"] = r.u32()
 		row["xp_now"] = r.u32()
 		row["xp_next"] = r.u32()
+		row["place"] = r.u8()
 		rows.append(row)
 	m["rows"] = rows

@@ -4,7 +4,9 @@ extends RefCounted
 ## collider and evenly spaced samples (used for terrain flattening, respawn,
 ## mini-map and — from M7 — the NPC navigation graph).
 ##
-## JSON: {"id", "closed", "width", "surface", "speed_limit", "points": [[x,y,z], ...]}
+## JSON: {"id", "closed", "width", "surface", "speed_limit", "points": [[x,y,z], ...],
+##        "layer": 0, "structures": [{"type": "bridge"|"tunnel", "from": m, "to": m}]}
+## layer lifts the whole road by 2 cm per step so overlapping junctions do not flicker.
 ## Points are Catmull-Rom control points (tools/sim/track_check.py checks radii).
 
 const SAMPLE_STEP := 2.0
@@ -26,6 +28,7 @@ class RoadSample:
 	var tangent: Vector3 # unit, along the driving direction
 	var right: Vector3 # unit, horizontal
 	var dist: float
+	var structure := "" # "bridge" / "tunnel" / ""
 
 
 ## Result of build(): everything the world needs to know about one road.
@@ -38,6 +41,7 @@ class Road:
 	var half_width: float
 	var closed: bool
 	var surface: String
+	var structures: Array = []
 
 	## Index of the sample closest to `p` (horizontal distance).
 	func nearest_index(p: Vector3) -> int:
@@ -128,6 +132,13 @@ static func build(spec: Dictionary) -> Road:
 	road.curve = make_curve(points, road.closed)
 	road.samples = sample_curve(road.curve, road.closed)
 	road.length = road.curve.get_baked_length()
+	road.structures = spec.get("structures", [])
+	var lift := 0.02 * float(spec.get("layer", 0))
+	for smp in road.samples:
+		smp.pos.y += lift
+		for st_v: Dictionary in road.structures:
+			if smp.dist >= float(st_v.get("from", 0.0)) and smp.dist <= float(st_v.get("to", -1.0)):
+				smp.structure = String(st_v.get("type", ""))
 
 	var body := StaticBody3D.new()
 	body.name = "Road_%s" % road.id
@@ -166,6 +177,8 @@ static func build(spec: Dictionary) -> Road:
 	cs.name = "Collider"
 	cs.shape = shape
 	body.add_child(cs)
+	if not road.structures.is_empty():
+		StructureBuilder.build(road, body)
 	return road
 
 

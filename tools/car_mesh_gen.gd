@@ -2,7 +2,8 @@ class_name CarMeshGen
 extends RefCounted
 ## Procedural low-poly car bodies (GDD §0.4, §6.3). Each style has its own silhouette;
 ## recolouring one mesh does NOT count as a new car. M1 ships the "hatch" style
-## (Pico City); new styles are added here as cars arrive (M4/M6).
+## (Pico City); M4 adds sedan (Vela: separate trunk), coupe (Kestrel: long nose, low
+## roof, ducktail) and rally (Taiga: roof scoop, big wing, mud flaps) through shape keys.
 ##
 ## Body space: forward = -Z, up = +Y, origin = suspension mount plane.
 ## The body bottom matches the collision box (def.body_center/body_size).
@@ -106,6 +107,13 @@ static func _shape_for(def: VehicleDef) -> Dictionary:
 		"roof": 0.9,
 		"windshield_z": -0.45,
 		"roof_front_z": 0.1,
+		"roof_back": 0.32, # roof ends this far before the rear (hatch); larger = trunk
+		"glass_back": 0.16,
+		"hood_front": 0.28,
+		"wing": 0.0, # rear wing height above the deck (0 = none)
+		"ducktail": 0.0,
+		"scoop": false,
+		"flaps": false,
 	}
 	for k in def.body_shape:
 		s[k] = def.body_shape[k]
@@ -130,7 +138,7 @@ static func _build_hatch(s: Dictionary, paint: SurfaceTool, glass: SurfaceTool, 
 	var r0 := MeshKit.ring(bottom, hw - 0.06, -hl + 0.14, hl - 0.1, 0.16)
 	var r1 := MeshKit.ring(bottom + 0.22, hw, -hl, hl, 0.24)
 	var r2 := MeshKit.ring(belt, hw - 0.03, -hl + 0.1, hl - 0.03, 0.26)
-	var r3 := MeshKit.ring(hood, hw - 0.1, -hl + 0.28, hl - 0.09, 0.26)
+	var r3 := MeshKit.ring(hood, hw - 0.1, -hl + float(s["hood_front"]), hl - 0.09, 0.26)
 	MeshKit.cap(paint, r0, col, Vector3.DOWN)
 	MeshKit.loft(paint, r0, r1, col)
 	MeshKit.loft(paint, r1, r2, col)
@@ -138,12 +146,29 @@ static func _build_hatch(s: Dictionary, paint: SurfaceTool, glass: SurfaceTool, 
 	MeshKit.cap(paint, r3, col, Vector3.UP)
 
 	# Greenhouse: glass sides, painted roof slab.
-	var c0 := MeshKit.ring(hood - 0.01, hw - 0.13, ws_z, hl - 0.16, 0.12)
-	var c1 := MeshKit.ring(roof, hw - 0.25, roof_fz, hl - 0.32, 0.1)
-	var c2 := MeshKit.ring(roof + 0.06, hw - 0.27, roof_fz + 0.03, hl - 0.34, 0.1)
+	var roof_back: float = s["roof_back"]
+	var c0 := MeshKit.ring(hood - 0.01, hw - 0.13, ws_z, hl - float(s["glass_back"]), 0.12)
+	var c1 := MeshKit.ring(roof, hw - 0.25, roof_fz, hl - roof_back, 0.1)
+	var c2 := MeshKit.ring(roof + 0.06, hw - 0.27, roof_fz + 0.03, hl - roof_back - 0.02, 0.1)
 	MeshKit.loft(glass, c0, c1, col)
 	MeshKit.loft(paint, c1, c2, col)
 	MeshKit.cap(paint, c2, col, Vector3.UP)
+
+	# Style details: ducktail, wing, roof scoop, mud flaps.
+	var duck: float = s["ducktail"]
+	if duck > 0.0:
+		MeshKit.box(paint, Vector3(0.0, hood + duck * 0.5, hl - 0.2), Vector3(width - 0.3, duck, 0.3), col)
+	var wing: float = s["wing"]
+	if wing > 0.0:
+		var wy := hood + wing
+		MeshKit.box(trim, Vector3(0.0, wy, hl - 0.18), Vector3(width - 0.1, 0.05, 0.34), Color.WHITE)
+		for side: float in [-1.0, 1.0]:
+			MeshKit.box(trim, Vector3(side * (hw - 0.35), hood + wing * 0.5, hl - 0.18), Vector3(0.05, wing, 0.16), Color.WHITE)
+	if bool(s["scoop"]):
+		MeshKit.box(trim, Vector3(0.0, roof + 0.12, roof_fz + 0.25), Vector3(0.36, 0.1, 0.4), Color.WHITE)
+	if bool(s["flaps"]):
+		for side: float in [-1.0, 1.0]:
+			MeshKit.box(trim, Vector3(side * (hw - 0.2), bottom + 0.05, hl * 0.55), Vector3(0.3, 0.22, 0.02), Color.WHITE)
 
 	# Bumpers, grille, plate, mirrors.
 	var bumper_y := bottom + 0.12

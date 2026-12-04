@@ -145,16 +145,17 @@ func test_mission_files_are_valid() -> void:
 	check(roads != null and roads.roads.size() == 1, "test track roads indexed")
 	for f: String in files:
 		var raw: Dictionary = files[f]
-		var def := MissionDef.from_dict(raw, MissionRegistry.roads_for(String(raw.get("map", ""))))
+		var map_roads := MissionRegistry.roads_for(String(raw.get("map", "")))
+		var def := MissionDef.from_dict(raw, map_roads)
 		check(def.validate().is_empty(), "%s: %s" % [f, "; ".join(def.validate())])
 		check_eq(f, def.id + ".json", "file name = id")
 		for i in def.checkpoints.size():
 			var cp := def.checkpoints[i]
-			check(roads.is_on_road(cp.pos), "%s checkpoint %d lies on the road" % [def.id, i])
+			check(map_roads.is_on_road(cp.pos), "%s checkpoint %d lies on the road" % [def.id, i])
 			if def.is_rally():
 				check_eq(cp.paired, (i + 1) % 3 == 0, "%s: every 3rd checkpoint is paired (GDD §8.2), #%d" % [def.id, i + 1])
 		for g in def.grid:
-			check(roads.is_on_road(g.origin), "%s grid spot on the road" % def.id)
+			check(map_roads.is_on_road(g.origin), "%s grid spot on the road" % def.id)
 			check(Vector2(g.origin.x - def.start_pos.x, g.origin.z - def.start_pos.z).length() < def.start_radius,
 				"%s grid inside the start zone" % def.id)
 	check_eq(MissionRegistry.for_map("test_track").size(), 2, "two missions on the test track")
@@ -432,3 +433,105 @@ func test_respawn_on_road_counts_against_care() -> void:
 	h.step()
 	check_eq(h.dir.run.members[0].resets, 1, "respawn counted")
 	check_near(Rewards.care_score(1), 0.85, 0.001, "care score -15 % per respawn")
+
+
+# --- delivery and circuit (M4) -------------------------------------------------------
+
+func _loop_def(type: String, extra: Dictionary) -> MissionDef:
+	var cps := []
+	for d in [210, 310, 410, 510, 610, 710, 769]:
+		cps.append({"road": "loop", "d": d, "radius": 12})
+	var raw := {
+		"id": "unit_" + type, "type": type, "map": "test_track", "name_key": "X", "min_players": 1, "max_players": 4,
+		"difficulty": 1, "time_limit_s": 200, "gold_time_s": 60, "start": {"road": "loop", "d": 110, "radius": 16},
+		"checkpoints": cps, "rewards": {"base_credits": 300, "base_xp": 80, "base_rep": 20, "rep_type": "delivery"},
+	}
+	raw.merge(extra, true)
+	var def := MissionDef.from_dict(raw, MissionRegistry.roads_for("test_track"))
+	check(def.validate().is_empty(), "unit def valid: %s" % "; ".join(def.validate()))
+	return def
+
+
+func _solo(def: MissionDef, speed: float = 25.0) -> Harness:
+	var h := Harness.new()
+	var keep: Array[MissionDef] = [def]
+	h.dir.use_defs(keep)
+	h.room.leave(11)
+	var a: Variant = h.add_bot(10, 20.0, speed)
+	a.target_d = 110.0
+	check(h.run_until(func() -> bool: return h.phase() == Mission.Phase.RUNNING, 2000), "%s running" % def.type)
+	a.target_d = INF
+	return h
+
+
+func test_delivery_careful_driving_keeps_the_cargo() -> void:
+	var h := _solo(_loop_def("delivery", {"cargo": "fragile"}))
+	check(h.run_until(func() -> bool: return not h.results.is_empty(), 3000), "results")
+	check_eq(int(h.results["outcome"]), Mission.Outcome.SUCCESS, "delivered")
+	var row: Dictionary = h.results["rows"][0]
+	check_near(float(row["scores"][1]), 1.0, 0.01, "cargo intact -> care 1.0")
+
+
+func test_delivery_crash_breaks_fragile_cargo() -> void:
+	var h := _solo(_loop_def("delivery", {"cargo": "fragile"}), 28.0)
+	var a: Variant = h.bots[10]
+	for _i in 60:
+		h.step()
+	a.target_d = a.d # full stop within one state: a crash at ~100 km/h
+	h.step()
+	check(h.run_until(func() -> bool: return not h.results.is_empty(), 400), "results")
+	check_eq(int(h.results["outcome"]), Mission.Outcome.FAIL_TEAM, "broken cargo ends a solo delivery")
+	check_eq(int(h.results["rows"][0]["status"]), Mission.Status.BROKEN, "status: cargo broken")
+	check(h.count_events(Mission.Ev.CARGO_BROKEN) == 1, "event sent")
+
+
+func test_big_cargo_suffers_above_100_kmh() -> void:
+	var h := _solo(_loop_def("delivery", {"cargo": "big"}), 36.0) # 130 km/h
+	for _i in 100:
+		h.step()
+	var m: Mission.Member = h.dir.run.members[0]
+	check(float(m.extra["integrity"]) < 90.0, "integrity drops when speeding with a big load (%.0f)" % float(m.extra["integrity"]))
+	var st := h.dir.run.state()
+	check(int(st["players"][0]["cargo"]) < 90, "cargo integrity in the state for the HUD")
+
+
+func test_circuit_laps_and_places() -> void:
+	var def := _loop_def("circuit", {"laps": 2})
+	check_eq(def.checkpoints.size(), 14, "two laps of seven checkpoints")
+	var h := Harness.new()
+	var keep: Array[MissionDef] = [def]
+	h.dir.use_defs(keep)
+	var a: Variant = h.add_bot(10, 20.0, 30.0)
+	var b: Variant = h.add_bot(11, 34.0, 26.0)
+	a.target_d = 106.0
+	b.target_d = 114.0
+	check(h.run_until(func() -> bool: return h.phase() == Mission.Phase.RUNNING, 2000), "circuit running")
+	a.target_d = INF
+	b.target_d = INF
+	check(h.run_until(func() -> bool: return not h.results.is_empty(), 4000), "results")
+	check_eq(int(h.results["outcome"]), Mission.Outcome.SUCCESS, "both finished two laps")
+	check_eq(h.count_events(Mission.Ev.LAP), 2, "one lap event each (the finish is not a lap event)")
+	var places := {}
+	for row: Dictionary in h.results["rows"]:
+		places[String(row["nickname"])] = int(row["place"])
+	check_eq(places, {"Ann": 1, "Bob": 2}, "the faster car wins")
+
+
+func test_secret_found_once_per_player() -> void:
+	var h := Harness.new()
+	var keep: Array[MissionDef] = []
+	h.dir.use_defs(keep)
+	h.dir.secrets = [{"id": "unit_secret", "pos": [100.0, 0.0], "reward": 300}]
+	var road := MissionRegistry.roads_for("test_track").road("loop")
+	var a: Variant = h.add_bot(10, 20.0, 25.0)
+	a.target_d = 160.0 # passes x = 100 on the first straight
+	h.run_until(func() -> bool: return a.d >= 160.0, 400)
+	check_eq(h.jobs.size(), 1, "one reward job for the secret")
+	check(String(h.jobs[0]["mission_id"]) == "secret_unit_secret" and int(h.jobs[0]["credits"]) == 300, "secret reward")
+	check(not bool(h.jobs[0]["completed"]), "secrets do not count for anti-farm")
+	check_eq(h.dir.secret_results.size(), 1, "result for the client")
+	h.dir.secret_results.clear()
+	a.target_d = 400.0
+	h.run_until(func() -> bool: return a.d >= 400.0, 400)
+	check_eq(h.jobs.size(), 1, "the same player does not get it twice in a session")
+	check(road != null, "road")

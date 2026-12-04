@@ -1,0 +1,75 @@
+{
+ "id": "coastal_sprint_01",
+ "type": "sprint",
+ "map": "coastal",
+ "zone": "coastal",
+ "name_key": "MISSION_COASTAL_SPRINT_01",
+ "min_players": 1,
+ "max_players": 4,
+ "difficulty": 1,
+ "time_limit_s": 122,
+ "gold_time_s": 68,
+ "start": {
+  "road": "coast_hwy",
+  "d": 80,
+  "radius": 16
+ },
+ "checkpoints": [
+  {
+   "road": "coast_hwy",
+   "d": 243.3,
+   "radius": 12
+  },
+  {
+   "road": "coast_hwy",
+   "d": 406.6,
+   "radius": 12
+  },
+  {
+   "road": "coast_hwy",
+   "d": 569.9,
+   "radius": 12
+  },
+  {
+   "road": "coast_hwy",
+   "d": 733.1,
+   "radius": 12
+  },
+  {
+   "road": "coast_hwy",
+   "d": 896.4,
+   "radius": 12
+  },
+  {
+   "road": "coast_hwy",
+   "d": 1059.7,
+   "radius": 12
+  },
+  {
+   "road": "coast_hwy",
+   "d": 1223.0,
+   "radius": 12
+  },
+  {
+   "road": "circuit_access",
+   "d": 94.0,
+   "radius": 12
+  },
+  {
+   "road": "circuit_access",
+   "d": 188.0,
+   "radius": 12
+  },
+  {
+   "road": "circuit_access",
+   "d": 282.0,
+   "radius": 12
+  }
+ ],
+ "rewards": {
+  "base_credits": 260,
+  "base_xp": 70,
+  "base_rep": 18,
+  "rep_type": "street"
+ }
+}

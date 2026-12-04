@@ -6,7 +6,13 @@ extends RefCounted
 ##
 ## JSON "terrain": {"origin": [x0, z0], "size": [sx, sz], "chunk": 128, "step": 4,
 ##   "amp": 7, "seed": 1337, "frequency": 0.006, "sea_level": -2, "coast_z": 30,
-##   "coast_width": 70, "border_height": 35, "border_width": 90, "road_blend": 14, "surface": "grass"}
+##   "coast_width": 70, "border_height": 35, "border_width": 90, "road_blend": 14, "surface": "grass",
+##   "bumps": [[x, z, radius, height], ...]  (hills, or dips with negative height),
+##   "flats": [[x, z, radius], ...]  (level pads under places), "base_height": 1}
+## Big maps (M4): compute() caches the height field in user:// and the world builds the
+## chunks around the car first, the rest a few per frame (streaming, GDD §5.1).
+
+const CACHE_VERSION := 1
 
 const SAND_WET := Color(0.78, 0.69, 0.5)
 const SAND := Color(0.93, 0.84, 0.62)
@@ -14,6 +20,8 @@ const GRASS := Color(0.55, 0.68, 0.36)
 const GRASS_DARK := Color(0.4, 0.57, 0.3)
 const ROCK := Color(0.56, 0.52, 0.47)
 const ROADSIDE := Color(0.74, 0.65, 0.47)
+
+static var _shared_mat: StandardMaterial3D
 
 
 ## Height lookup for prop placement and spawn checks (bilinear on the grid).
@@ -49,12 +57,86 @@ class Heightfield:
 
 ## roads: Array of RoadBuilder.Road. Returns {"node": Node3D, "heightfield": Heightfield, "chunks": Array[MeshInstance3D]}.
 static func build(params: Dictionary, roads: Array) -> Dictionary:
+	var hf := compute(params, roads)
+	var root := Node3D.new()
+	root.name = "Terrain"
+	var chunks: Array[MeshInstance3D] = []
+	for key: Vector2i in chunk_keys(params, hf):
+		var body := build_chunk(params, hf, key, roads)
+		root.add_child(body)
+		chunks.append(body.get_node("Mesh"))
+	return {"node": root, "heightfield": hf, "chunks": chunks}
+
+
+## Height field with roads pressed in; cached in user:// when `cache_key` is given.
+static func compute(params: Dictionary, roads: Array, cache_key: String = "") -> Heightfield:
+	var path := ""
+	if cache_key != "":
+		path = "user://terrain_%s.bin" % cache_key
+		var cached := _load_cache(path)
+		if cached != null:
+			return cached
+	var hf := _compute(params, roads)
+	if path != "":
+		_save_cache(path, hf)
+	return hf
+
+
+## Cache key from everything that shapes the terrain (params + road geometry).
+static func cache_key_for(params: Dictionary, road_specs: Array) -> String:
+	return ("%d|%s|%s" % [CACHE_VERSION, JSON.stringify(params), JSON.stringify(road_specs)]).md5_text()
+
+
+## Chunk grid coordinates covering the height field.
+static func chunk_keys(params: Dictionary, hf: Heightfield) -> Array[Vector2i]:
+	var cells := maxi(1, int(float(params.get("chunk", 128)) / hf.step))
+	var out: Array[Vector2i] = []
+	for cz in ceili(float(hf.nz - 1) / float(cells)):
+		for cx in ceili(float(hf.nx - 1) / float(cells)):
+			out.append(Vector2i(cx, cz))
+	return out
+
+
+## World-space centre of a chunk (for streaming order).
+static func chunk_center(params: Dictionary, hf: Heightfield, key: Vector2i) -> Vector3:
+	var size := float(params.get("chunk", 128))
+	return Vector3(hf.origin.x + (float(key.x) + 0.5) * size, 0.0, hf.origin.y + (float(key.y) + 0.5) * size)
+
+
+static func build_chunk(params: Dictionary, hf: Heightfield, key: Vector2i, roads: Array) -> StaticBody3D:
+	if _shared_mat == null:
+		_shared_mat = MeshKit.material(Color.WHITE, true, 0.95)
+	var cells := maxi(1, int(float(params.get("chunk", 128)) / hf.step))
+	var road_hw := 4.5
+	if not roads.is_empty():
+		var r0: RoadBuilder.Road = roads[0]
+		road_hw = r0.half_width
+	var ix0 := key.x * cells
+	var iz0 := key.y * cells
+	var ix1 := mini(ix0 + cells, hf.nx - 1)
+	var iz1 := mini(iz0 + cells, hf.nz - 1)
+	var mesh := _chunk_mesh(hf, ix0, iz0, ix1, iz1, float(params.get("sea_level", -2.0)), road_hw, _shared_mat)
+	var body := StaticBody3D.new()
+	body.name = "Chunk_%d_%d" % [key.x, key.y]
+	body.collision_layer = PhysicsLayers.WORLD
+	body.collision_mask = 0
+	body.set_meta("surface", String(params.get("surface", "grass")))
+	var mi := MeshInstance3D.new()
+	mi.name = "Mesh"
+	mi.mesh = mesh
+	body.add_child(mi)
+	var shape := mesh.create_trimesh_shape()
+	shape.backface_collision = true
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	body.add_child(cs)
+	return body
+
+
+static func _compute(params: Dictionary, roads: Array) -> Heightfield:
 	var origin_arr: Array = params.get("origin", [-256, -256])
 	var size_arr: Array = params.get("size", [512, 512])
-	var chunk: float = float(params.get("chunk", 128))
 	var step: float = float(params.get("step", 4))
-	var sea_level: float = float(params.get("sea_level", -2.0))
-	var surface: String = String(params.get("surface", "grass"))
 
 	var hf := Heightfield.new()
 	hf.origin = Vector2(float(origin_arr[0]), float(origin_arr[1]))
@@ -79,42 +161,59 @@ static func build(params: Dictionary, roads: Array) -> Dictionary:
 			hf.heights[hf.idx(ix, iz)] = _base_height(x, z, noise, params, hf.origin, size)
 
 	_press_roads(hf, roads, float(params.get("road_blend", 14.0)))
+	_flatten(hf, params.get("flats", []))
+	return hf
 
-	var root := Node3D.new()
-	root.name = "Terrain"
-	var mat := MeshKit.material(Color.WHITE, true, 0.95)
-	var chunks: Array[MeshInstance3D] = []
-	var cells_per_chunk := maxi(1, int(chunk / step))
-	var chunks_x := ceili(float(hf.nx - 1) / float(cells_per_chunk))
-	var chunks_z := ceili(float(hf.nz - 1) / float(cells_per_chunk))
-	var road_hw := 4.5
-	if not roads.is_empty():
-		var r0: RoadBuilder.Road = roads[0]
-		road_hw = r0.half_width
-	for cz in chunks_z:
-		for cx in chunks_x:
-			var ix0 := cx * cells_per_chunk
-			var iz0 := cz * cells_per_chunk
-			var ix1 := mini(ix0 + cells_per_chunk, hf.nx - 1)
-			var iz1 := mini(iz0 + cells_per_chunk, hf.nz - 1)
-			var mesh := _chunk_mesh(hf, ix0, iz0, ix1, iz1, sea_level, road_hw, mat)
-			var body := StaticBody3D.new()
-			body.name = "Chunk_%d_%d" % [cx, cz]
-			body.collision_layer = PhysicsLayers.WORLD
-			body.collision_mask = 0
-			body.set_meta("surface", surface)
-			var mi := MeshInstance3D.new()
-			mi.name = "Mesh"
-			mi.mesh = mesh
-			body.add_child(mi)
-			var shape := mesh.create_trimesh_shape()
-			shape.backface_collision = true
-			var cs := CollisionShape3D.new()
-			cs.shape = shape
-			body.add_child(cs)
-			root.add_child(body)
-			chunks.append(mi)
-	return {"node": root, "heightfield": hf, "chunks": chunks}
+
+static func _flatten(hf: Heightfield, flats: Array) -> void:
+	for f: Array in flats:
+		var cx := float(f[0])
+		var cz := float(f[1])
+		var r := float(f[2])
+		var target := hf.get_height(cx, cz)
+		var cells := ceili((r + 8.0) / hf.step)
+		var gx := roundi((cx - hf.origin.x) / hf.step)
+		var gz := roundi((cz - hf.origin.y) / hf.step)
+		for iz in range(maxi(0, gz - cells), mini(hf.nz, gz + cells + 1)):
+			for ix in range(maxi(0, gx - cells), mini(hf.nx, gx + cells + 1)):
+				var d := Vector2(hf.origin.x + float(ix) * hf.step - cx, hf.origin.y + float(iz) * hf.step - cz).length()
+				var t := smoothstep(r, r + 8.0, d)
+				var i := hf.idx(ix, iz)
+				hf.heights[i] = lerpf(target, hf.heights[i], t)
+
+
+static func _save_cache(path: String, hf: Heightfield) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_32(hf.nx)
+	f.store_32(hf.nz)
+	f.store_float(hf.origin.x)
+	f.store_float(hf.origin.y)
+	f.store_float(hf.step)
+	f.store_buffer(hf.heights.to_byte_array())
+	f.store_buffer(hf.road_dist.to_byte_array())
+	f.close()
+
+
+static func _load_cache(path: String) -> Heightfield:
+	if not FileAccess.file_exists(path):
+		return null
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return null
+	var hf := Heightfield.new()
+	hf.nx = f.get_32()
+	hf.nz = f.get_32()
+	hf.origin = Vector2(f.get_float(), f.get_float())
+	hf.step = f.get_float()
+	var n := hf.nx * hf.nz
+	hf.heights = f.get_buffer(n * 4).to_float32_array()
+	hf.road_dist = f.get_buffer(n * 4).to_float32_array()
+	f.close()
+	if hf.heights.size() != n or hf.road_dist.size() != n:
+		return null
+	return hf
 
 
 static func _base_height(x: float, z: float, noise: FastNoiseLite, p: Dictionary, origin: Vector2, size: Vector2) -> float:
@@ -124,7 +223,7 @@ static func _base_height(x: float, z: float, noise: FastNoiseLite, p: Dictionary
 	var coast_w: float = float(p.get("coast_width", 70.0))
 	var border_h: float = float(p.get("border_height", 35.0))
 	var border_w: float = float(p.get("border_width", 90.0))
-	var h := noise.get_noise_2d(x, z) * amp + 1.0
+	var h := noise.get_noise_2d(x, z) * amp + float(p.get("base_height", 1.0))
 	# Coast: the land slopes into the sea toward +Z (south).
 	var beach := smoothstep(coast_z, coast_z + coast_w, z)
 	h = lerpf(h, sea_level - 6.0, beach)
@@ -132,6 +231,13 @@ static func _base_height(x: float, z: float, noise: FastNoiseLite, p: Dictionary
 	var edge := minf(z - origin.y, minf(x - origin.x, origin.x + size.x - x))
 	var frame := 1.0 - smoothstep(0.0, border_w, edge)
 	h += frame * border_h * (1.0 - beach)
+	var bumps: Array = p.get("bumps", [])
+	for b: Array in bumps:
+		var d := Vector2(x - float(b[0]), z - float(b[1])).length()
+		var r := float(b[2])
+		if d < r:
+			var k := 0.5 + 0.5 * cos(PI * d / r)
+			h += float(b[3]) * k
 	return h
 
 
@@ -145,6 +251,8 @@ static func _press_roads(hf: Heightfield, roads: Array, blend: float) -> void:
 		var reach := road.half_width + blend
 		var cells := ceili(reach / hf.step) + 1
 		for s in road.samples:
+			if s.structure == "bridge":
+				continue # the valley stays under the bridge
 			var cx := roundi((s.pos.x - hf.origin.x) / hf.step)
 			var cz := roundi((s.pos.z - hf.origin.y) / hf.step)
 			for iz in range(maxi(0, cz - cells), mini(hf.nz, cz + cells + 1)):

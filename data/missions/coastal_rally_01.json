@@ -1,0 +1,99 @@
+{
+ "id": "coastal_rally_01",
+ "type": "checkpoint_rally",
+ "map": "coastal",
+ "zone": "coastal",
+ "name_key": "MISSION_COASTAL_RALLY_01",
+ "min_players": 2,
+ "max_players": 4,
+ "difficulty": 2,
+ "time_limit_s": 155,
+ "gold_time_s": 86,
+ "start": {
+  "road": "town_loop",
+  "d": 200,
+  "radius": 16
+ },
+ "checkpoints": [
+  {
+   "road": "town_loop",
+   "d": 295.0,
+   "radius": 12,
+   "paired": false
+  },
+  {
+   "road": "town_loop",
+   "d": 390.0,
+   "radius": 12,
+   "paired": false
+  },
+  {
+   "road": "town_loop",
+   "d": 485.0,
+   "radius": 12,
+   "paired": true
+  },
+  {
+   "road": "town_loop",
+   "d": 580.0,
+   "radius": 12,
+   "paired": false
+  },
+  {
+   "road": "town_loop",
+   "d": 675.0,
+   "radius": 12,
+   "paired": false
+  },
+  {
+   "road": "town_loop",
+   "d": 770.0,
+   "radius": 12,
+   "paired": true
+  },
+  {
+   "road": "town_loop",
+   "d": 865.0,
+   "radius": 12,
+   "paired": false
+  },
+  {
+   "road": "town_loop",
+   "d": 960.0,
+   "radius": 12,
+   "paired": false
+  },
+  {
+   "road": "town_loop",
+   "d": 1055.0,
+   "radius": 12,
+   "paired": true
+  },
+  {
+   "road": "town_loop",
+   "d": 1150.0,
+   "radius": 12,
+   "paired": false
+  },
+  {
+   "road": "town_loop",
+   "d": 1245.0,
+   "radius": 12,
+   "paired": false
+  },
+  {
+   "road": "town_loop",
+   "d": 1340.0,
+   "radius": 12,
+   "paired": true
+  }
+ ],
+ "rewards": {
+  "base_credits": 320,
+  "base_xp": 110,
+  "base_rep": 28,
+  "rep_type": "rally"
+ },
+ "paired_radius": 25,
+ "paired_hold_s": 1.5
+}

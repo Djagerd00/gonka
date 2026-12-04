@@ -1,0 +1,76 @@
+{
+ "id": "coastal_circuit_01",
+ "type": "circuit",
+ "map": "coastal",
+ "zone": "coastal",
+ "name_key": "MISSION_COASTAL_CIRCUIT_01",
+ "min_players": 1,
+ "max_players": 4,
+ "difficulty": 2,
+ "time_limit_s": 225,
+ "gold_time_s": 125,
+ "start": {
+  "road": "circuit",
+  "d": 60,
+  "radius": 16
+ },
+ "checkpoints": [
+  {
+   "road": "circuit",
+   "d": 161.8,
+   "radius": 12
+  },
+  {
+   "road": "circuit",
+   "d": 263.6,
+   "radius": 12
+  },
+  {
+   "road": "circuit",
+   "d": 365.4,
+   "radius": 12
+  },
+  {
+   "road": "circuit",
+   "d": 467.2,
+   "radius": 12
+  },
+  {
+   "road": "circuit",
+   "d": 569.0,
+   "radius": 12
+  },
+  {
+   "road": "circuit",
+   "d": 670.8,
+   "radius": 12
+  },
+  {
+   "road": "circuit",
+   "d": 772.6,
+   "radius": 12
+  },
+  {
+   "road": "circuit",
+   "d": 874.4,
+   "radius": 12
+  },
+  {
+   "road": "circuit",
+   "d": 976.2,
+   "radius": 12
+  },
+  {
+   "road": "circuit",
+   "d": 1078.0,
+   "radius": 12
+  }
+ ],
+ "rewards": {
+  "base_credits": 300,
+  "base_xp": 100,
+  "base_rep": 25,
+  "rep_type": "street"
+ },
+ "laps": 3
+}

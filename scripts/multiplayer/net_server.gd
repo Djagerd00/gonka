@@ -396,6 +396,11 @@ func _flush_mission(room: NetRoom, dir: MissionDirector, now: int) -> void:
 	for job: Dictionary in dir.reward_jobs:
 		_start_reward(room.code, job)
 	dir.reward_jobs.clear()
+	for sr: Dictionary in dir.secret_results:
+		var slot := room.find_by_identity(String(sr["identity"]))
+		if slot != null and slot.connected():
+			_send(slot.peer_id, NetProtocol.secret(String(sr["id"]), int(sr["credits"]), bool(sr["duplicate"]), bool(sr["saved"])), true)
+	dir.secret_results.clear()
 
 
 ## Saves one player's reward: through the lobby for lobby profiles, otherwise in memory
@@ -450,7 +455,7 @@ static func _lobby_result(d: Dictionary, job: Dictionary) -> Dictionary:
 		"rep": int(rep.get(String(job["rep_type"]), 0)), "farm": float(d.get("farm_factor", 1.0)),
 		"level": int(profile.get("level", 0)), "xp_now": int(profile.get("xp", 0)),
 		"xp_next": int(profile.get("xp_next", 0)), "credits_total": int(profile.get("credits", 0)),
-		"level_up": bool(d.get("level_up", false)),
+		"level_up": bool(d.get("level_up", false)), "duplicate": bool(d.get("duplicate", false)),
 	}
 
 
@@ -458,7 +463,7 @@ func _reward_local(code: String, job: Dictionary) -> void:
 	var now_s := float(server_ms()) / 1000.0
 	var identity := String(job["identity"])
 	var mission_id := String(job["mission_id"])
-	var factor := Rewards.farm_factor(farm.count(identity, mission_id, now_s))
+	var factor := 1.0 if bool(job.get("secret", false)) else Rewards.farm_factor(farm.count(identity, mission_id, now_s))
 	if bool(job["completed"]):
 		farm.record(identity, mission_id, now_s)
 	var r := Rewards.apply_factor(job, factor)

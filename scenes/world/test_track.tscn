@@ -5,3 +5,4 @@
 [node name="TestTrack" type="Node3D"]
 script = ExtResource("1_world")
 map_path = "res://data/maps/test_track.json"
+metadata/fixed_map = true

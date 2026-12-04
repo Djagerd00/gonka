@@ -7,7 +7,7 @@ MENU_QUIT,Выход
 MENU_VERSION,Версия %s
 MENU_MILESTONE_NOTE,Сборка M3: онлайн на двоих и первые задания — спринт и кооперативное ралли на тестовой трассе. Награды считает сервер и сохраняет в профиле.
 LOADING,Загрузка…
-LOADING_TERRAIN,Строим берег…
+LOADING_TERRAIN,Строим побережье…
 HINT_CONTROLS,"Руль — кнопки слева, газ и тормоз — справа. Проведите пальцем по экрану, чтобы осмотреться."
 HUD_KMH,км/ч
 HUD_GEAR_R,R
@@ -179,3 +179,36 @@ RESULTS_LEVEL_UP,Новый уровень: %d!
 RESULTS_RETRY,Ещё раз
 RESULTS_TO_WORLD,В мир
 RESULTS_WAIT_RETRY,"Ждём, пока все нажмут «Ещё раз»…"
+CAR_VELA_SEDAN,Vela Sedan
+CAR_KESTREL_GT,Kestrel GT
+CAR_TAIGA_R4,Taiga R4
+CAT_SPORT,Спорткары
+CAT_RALLY,Ралли
+CAT_SUPER,Суперкары
+CAT_OFFROAD,Внедорожники
+CAT_MUSCLE,Маслкары
+PLACE_GARAGE,Гараж
+PLACE_WORKSHOP,Мастерская
+PLACE_GAS,Заправка
+PLACE_PARKING,Парковка
+MISSION_COASTAL_SPRINT_01,Прибрежное шоссе
+MISSION_COASTAL_SPRINT_02,Горный серпантин
+MISSION_COASTAL_RALLY_01,Ралли Порт-Сёрфа
+MISSION_COASTAL_RALLY_02,Ралли на Кольце Мыса
+MISSION_COASTAL_DELIVERY_01,Свежая рыба (срочно)
+MISSION_COASTAL_DELIVERY_02,Хрупкий фарфор
+MISSION_COASTAL_DELIVERY_03,Большой груз
+MISSION_COASTAL_CIRCUIT_01,Кольцо Мыса: 3 круга
+MISSION_GOAL_DELIVER,Довезите груз: точка %d из %d · груз %d%%
+MISSION_GOAL_LAP,Круг %d из %d · чекпойнт %d из %d
+MISSION_EV_CARGO_BROKEN,Груз разбит!
+MISSION_EV_CARGO_BROKEN_OTHER,%s разбил груз
+MISSION_EV_LAP,Круг %d!
+RESULTS_STATUS_4,груз разбит
+RESULTS_PLACE,%d-е место
+CARGO_NORMAL,Груз
+CARGO_URGENT,Срочный груз
+CARGO_FRAGILE,Хрупкий груз
+CARGO_BIG,Большой груз: не быстрее 100 км/ч
+SECRET_FOUND,Секрет найден! +%d Cr
+SECRET_ALREADY,Этот секрет вы уже находили

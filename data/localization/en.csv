@@ -179,3 +179,36 @@ RESULTS_LEVEL_UP,New level: %d!
 RESULTS_RETRY,Again
 RESULTS_TO_WORLD,Back to the world
 RESULTS_WAIT_RETRY,Waiting for everyone to press «Again»…
+CAR_VELA_SEDAN,Vela Sedan
+CAR_KESTREL_GT,Kestrel GT
+CAR_TAIGA_R4,Taiga R4
+CAT_SPORT,Sports
+CAT_RALLY,Rally
+CAT_SUPER,Supercars
+CAT_OFFROAD,Off-road
+CAT_MUSCLE,Muscle
+PLACE_GARAGE,Garage
+PLACE_WORKSHOP,Workshop
+PLACE_GAS,Gas station
+PLACE_PARKING,Parking
+MISSION_COASTAL_SPRINT_01,Coast Highway
+MISSION_COASTAL_SPRINT_02,Mountain Switchbacks
+MISSION_COASTAL_RALLY_01,Port-Surf Rally
+MISSION_COASTAL_RALLY_02,Cape Ring Rally
+MISSION_COASTAL_DELIVERY_01,Fresh Fish (urgent)
+MISSION_COASTAL_DELIVERY_02,Fragile Porcelain
+MISSION_COASTAL_DELIVERY_03,Oversized Load
+MISSION_COASTAL_CIRCUIT_01,Cape Ring: 3 laps
+MISSION_GOAL_DELIVER,Deliver the cargo: point %d of %d · cargo %d%%
+MISSION_GOAL_LAP,Lap %d of %d · checkpoint %d of %d
+MISSION_EV_CARGO_BROKEN,The cargo is broken!
+MISSION_EV_CARGO_BROKEN_OTHER,%s broke the cargo
+MISSION_EV_LAP,Lap %d!
+RESULTS_STATUS_4,cargo broken
+RESULTS_PLACE,place %d
+CARGO_NORMAL,Cargo
+CARGO_URGENT,Urgent cargo
+CARGO_FRAGILE,Fragile cargo
+CARGO_BIG,Oversized load: max 100 km/h
+SECRET_FOUND,Secret found! +%d Cr
+SECRET_ALREADY,You have found this secret before

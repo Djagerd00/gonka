@@ -109,6 +109,8 @@ func _build() -> void:
 		var status := int(row["status"])
 		if status != Mission.Status.OK:
 			nick += " · " + tr("RESULTS_STATUS_%d" % status)
+		if int(row.get("place", 0)) > 0:
+			nick += " · " + tr("RESULTS_PLACE") % int(row["place"])
 		var color := UiTheme.ACCENT if me else UiTheme.TEXT
 		grid.add_child(UiTheme.make_label(nick, 24, color))
 		grid.add_child(UiTheme.make_label(MissionHud._fmt(int(row["time_ms"])), 24, color))

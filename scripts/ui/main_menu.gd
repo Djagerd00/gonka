@@ -66,7 +66,7 @@ func _build() -> void:
 	h.add_child(buttons)
 
 	var drive := UiTheme.make_button(tr("MENU_FREE_DRIVE"), 460)
-	drive.pressed.connect(Game.goto_test_track)
+	drive.pressed.connect(Game.goto_world.bind(Game.DEFAULT_MAP))
 	buttons.add_child(drive)
 	var online := UiTheme.make_button(tr("MENU_ONLINE"), 460)
 	online.pressed.connect(Game.goto_online_menu.bind(""))

@@ -171,6 +171,10 @@ func _show_running(d: MissionDef) -> void:
 			if hold > 0.0:
 				_hold.visible = true
 				_hold.value = clampf((hold + float(net.now_ms() - net.mission_rx_ms)) / (d.paired_hold_s * 1000.0), 0.0, 1.0)
+		elif d.type == MissionDef.TYPE_DELIVERY:
+			goal = tr("MISSION_GOAL_DELIVER") % [idx + 1, total, int(me.get("cargo", 100))]
+		elif d.type == MissionDef.TYPE_CIRCUIT and d.lap_size > 0:
+			goal = tr("MISSION_GOAL_LAP") % [floori(float(idx) / float(d.lap_size)) + 1, d.laps, idx % d.lap_size + 1, d.lap_size]
 		elif idx == total - 1:
 			goal = tr("MISSION_GOAL_FINISH")
 		else:

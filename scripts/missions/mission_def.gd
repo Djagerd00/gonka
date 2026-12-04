@@ -7,7 +7,16 @@ extends RefCounted
 
 const TYPE_SPRINT := "sprint"
 const TYPE_RALLY := "checkpoint_rally"
-const TYPES: Array[String] = [TYPE_SPRINT, TYPE_RALLY]
+const TYPE_DELIVERY := "delivery"
+const TYPE_CIRCUIT := "circuit"
+const TYPES: Array[String] = [TYPE_SPRINT, TYPE_RALLY, TYPE_DELIVERY, TYPE_CIRCUIT]
+## Delivery cargo kinds (GDD §8.2): damage sensitivity, speed limit (km/h, 0 = none).
+const CARGO := {
+	"normal": {"sensitivity": 1.0, "max_kmh": 0.0},
+	"urgent": {"sensitivity": 1.0, "max_kmh": 0.0},
+	"fragile": {"sensitivity": 2.5, "max_kmh": 0.0},
+	"big": {"sensitivity": 1.5, "max_kmh": 100.0},
+}
 const REP_TYPES: Array[String] = ["street", "rally", "offroad", "delivery", "cooperation"]
 ## Start grid: two columns, one car length + gap between rows (GDD §8.1 COUNTDOWN).
 const GRID_ROW := 8.0
@@ -35,6 +44,12 @@ var base_xp := 0
 var base_rep := 0
 var rep_type := "street"
 var params := {}
+## Circuit: laps of the checkpoint list (the list is repeated, the last one is the finish).
+var laps := 1
+## Checkpoints of one lap (checkpoints holds all laps).
+var lap_size := 0
+## Delivery cargo kind (CARGO key).
+var cargo := "normal"
 ## Start grid transforms (index = position in the team), resolved with the road.
 var grid: Array[Transform3D] = []
 ## Straight-line route length start -> cp1 -> ... -> finish (m), for HUD/tests.
@@ -63,6 +78,8 @@ static func from_dict(d: Dictionary, roads: RoadIndex) -> MissionDef:
 	m.paired_radius = float(d.get("paired_radius", 25.0))
 	m.paired_hold_s = float(d.get("paired_hold_s", 1.5))
 	m.params = d.get("params", {})
+	m.laps = maxi(1, int(d.get("laps", 1)))
+	m.cargo = String(d.get("cargo", "normal"))
 	var rw: Dictionary = d.get("rewards", {})
 	m.base_credits = int(rw.get("base_credits", 0))
 	m.base_xp = int(rw.get("base_xp", 0))
@@ -89,6 +106,18 @@ static func from_dict(d: Dictionary, roads: RoadIndex) -> MissionDef:
 		m.checkpoints.append(cp)
 		m.route_length += prev.distance_to(cp.pos)
 		prev = cp.pos
+	m.lap_size = m.checkpoints.size()
+	for _lap in range(1, m.laps):
+		for i in m.lap_size:
+			var c0 := m.checkpoints[i]
+			var c := Checkpoint.new()
+			c.pos = c0.pos
+			c.radius = c0.radius
+			c.paired = c0.paired
+			c.heading = c0.heading
+			m.checkpoints.append(c)
+			m.route_length += prev.distance_to(c.pos)
+			prev = c.pos
 	return m
 
 
@@ -119,11 +148,19 @@ func validate() -> PackedStringArray:
 		out.append("unknown rep_type '%s'" % rep_type)
 	if base_credits < 0 or base_xp < 0 or base_rep < 0:
 		out.append("negative rewards")
+	if type == TYPE_DELIVERY and not CARGO.has(cargo):
+		out.append("unknown cargo '%s'" % cargo)
+	if type == TYPE_CIRCUIT and laps < 1:
+		out.append("circuit needs laps >= 1")
 	return out
 
 
 func is_rally() -> bool:
 	return type == TYPE_RALLY
+
+
+func cargo_info() -> Dictionary:
+	return CARGO.get(cargo, CARGO["normal"])
 
 
 func time_limit_ms() -> int:
@@ -142,6 +179,8 @@ static func _resolve(spec: Dictionary, roads: RoadIndex) -> Dictionary:
 			var dist := float(spec["d"])
 			var lateral := float(spec.get("lateral", 0.0))
 			var h := line.heading_at(dist)
+			if bool(spec.get("reverse", false)):
+				h = -h
 			var right := h.cross(Vector3.UP).normalized()
 			return {"pos": line.point_at(dist) + right * lateral, "heading": h}
 	Log.warn("missions", "cannot resolve position %s" % str(spec))
@@ -156,8 +195,9 @@ static func _grid_transform(start: Dictionary, roads: RoadIndex, i: int, pos: Ve
 	if roads != null and start.has("d") and not start.has("pos"):
 		var line := roads.road(String(start.get("road", "")))
 		if line != null:
-			var dist := float(start["d"]) - row
-			h = line.heading_at(dist)
+			var rev := bool(start.get("reverse", false))
+			var dist := float(start["d"]) + (row if rev else -row)
+			h = -line.heading_at(dist) if rev else line.heading_at(dist)
 			p = line.point_at(dist)
 			row = 0.0
 	var right := h.cross(Vector3.UP).normalized()

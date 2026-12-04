@@ -17,6 +17,8 @@ signal gave_up
 signal mission_changed
 signal mission_event(kind: int, slot: int, cp: int, ms: int)
 signal results_received(results: Dictionary)
+## M4: a secret was found (credits 0 and duplicate = found before).
+signal secret_found(id: String, credits: int, duplicate: bool, saved: bool)
 
 enum Status { IDLE, CONNECTING, IN_ROOM, RECONNECTING, FAILED }
 
@@ -362,6 +364,8 @@ func _handle(pkt: PackedByteArray) -> void:
 		NetProtocol.Msg.RESULTS:
 			results = m
 			results_received.emit(m)
+		NetProtocol.Msg.SECRET:
+			secret_found.emit(String(m["id"]), int(m["credits"]), bool(m["duplicate"]), bool(m["saved"]))
 
 
 func _send(bytes: PackedByteArray, reliable: bool) -> void:
