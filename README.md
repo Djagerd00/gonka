@@ -3,7 +3,7 @@
 Кооперативные аркадные покатушки для Android на Godot 4.3+ (GDScript).
 Дизайн-документ — [`docs/GDD.md`](docs/GDD.md) (v1.1). Решения — [`docs/DECISIONS.md`](docs/DECISIONS.md), упрощения — [`docs/CUTS.md`](docs/CUTS.md).
 
-**Состояние:** этапы **M0 (каркас)** и **M1 (оффлайн-вождение)**, CI зелёный; ждут проверки на телефоне. Отчёт и что проверить на телефоне — [`docs/reports/M0_M1.md`](docs/reports/M0_M1.md).
+**Состояние:** M0 (каркас), M1 (вождение) и M2 (онлайн-ядро) написаны, CI зелёный; ждут проверки на телефонах. Отчёты: [`docs/reports/M0_M1.md`](docs/reports/M0_M1.md), [`docs/reports/M2.md`](docs/reports/M2.md).
 
 ## Что нужно
 
@@ -33,10 +33,21 @@ GODOT=/путь/к/godot tools/ci/run_tests.sh --only=vehicle     # выборо
 # 4. Эталонные Python-модели физики и трассы
 python -m pytest -q tools/sim
 
-# 5. Игровой сервер локально (M0: только открывает UDP 7777)
+# 5. Игровой сервер локально (без лобби принимает прямые подключения, комната "LAN")
 godot --headless --max-fps 60 --path . res://server/game/server_main.tscn -- --port=7777
 tools/ci/server_smoke.sh
+
+# 6. Лобби (FastAPI) и сквозной тест лобби + сервер + 2 клиента
+pip install -r server/lobby/requirements-dev.txt
+(cd server/lobby && python -m pytest -q tests && uvicorn main:app --port 8080)
+GODOT=/путь/к/godot tools/ci/net_e2e.sh
 ```
+
+## Онлайн на двух телефонах
+
+- **Одна Wi-Fi сеть, без сервера:** телефон A — «Онлайн → Создать на этом телефоне», телефон B — ввести показанный IP → «Подключиться».
+- **Через интернет:** поднять лобби и игровой сервер на VPS (`deploy/README.md`, `docker compose up -d`), в игре «Настройки → Для разработчика → Адрес лобби», затем «Создать комнату» / «Войти по коду».
+- Протокол — [`docs/PROTOCOL.md`](docs/PROTOCOL.md), API лобби — [`docs/API.md`](docs/API.md).
 
 ## Сборка APK
 
@@ -68,7 +79,9 @@ resources/vehicles/ VehicleDef (.tres) — новая машина = новый 
 data/               карты, сцепление, шины, профили качества, локализация (ru.csv, en.csv)
 tests/              headless-тесты (run_all.gd)
 server/game/        точка входа выделенного сервера + Dockerfile
-server/lobby/       лобби-сервис FastAPI (этап M2)
+server/lobby/       лобби-сервис FastAPI + SQLite, pytest, Dockerfile
+scripts/multiplayer/ протокол, комнаты, сервер, клиент, интерполяция, синхронизация машин
+deploy/             docker-compose для VPS (лобби + игровой сервер + HTTPS через Caddy)
 ```
 
 ## Правила
