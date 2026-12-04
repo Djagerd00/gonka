@@ -1,9 +1,14 @@
 extends Node
-## Autoload "Game": app-level flow (scene switching, audio buses, back button).
+## Autoload "Game": app-level flow (scene switching, audio buses, back button) and
+## the long-lived online objects (NetClient, ProfileClient, optional LAN NetServer),
+## which must survive scene changes.
 
-const VERSION := "0.1.0-m1"
+const VERSION := "0.2.0-m2"
 const SCENE_MENU := "res://scenes/ui/main_menu.tscn"
 const SCENE_TEST_TRACK := "res://scenes/world/test_track.tscn"
+const SCENE_ONLINE := "res://scenes/lobby/online_menu.tscn"
+const SCENE_ROOM := "res://scenes/lobby/room.tscn"
+const DEFAULT_MAP := "test_track"
 
 ## Bus layout from GDD §11. Engine and Ambient are mixed under SFX.
 const AUDIO_BUSES := [
@@ -15,6 +20,12 @@ const AUDIO_BUSES := [
 
 var selected_car_id := "pico_city"
 var is_server := false
+var net: NetClient
+var profile: ProfileClient
+## Server running inside this app ("host on this phone", LAN). Null otherwise.
+var lan_server: NetServer
+## Message for the online menu after a failed join / lost connection.
+var online_notice := ""
 
 
 func _ready() -> void:
@@ -23,6 +34,14 @@ func _ready() -> void:
 	InputSetup.ensure_actions()
 	_ensure_audio_buses()
 	Settings.apply_audio()
+	net = NetClient.new()
+	net.name = "NetClient"
+	add_child(net)
+	profile = ProfileClient.new()
+	profile.name = "ProfileClient"
+	add_child(profile)
+	net.drive_started.connect(_on_drive_started)
+	net.gave_up.connect(_on_net_gave_up)
 	Log.info("game", "Road Buddies %s, Godot %s, renderer=%s" % [
 		VERSION,
 		Engine.get_version_info().get("string", "?"),
@@ -31,6 +50,8 @@ func _ready() -> void:
 
 
 func goto_menu() -> void:
+	if net != null and net.status != NetClient.Status.IDLE:
+		leave_online()
 	get_tree().paused = false
 	_change_scene(SCENE_MENU)
 
@@ -40,9 +61,103 @@ func goto_test_track() -> void:
 	_change_scene(SCENE_TEST_TRACK)
 
 
+func goto_online_menu(notice: String = "") -> void:
+	online_notice = notice
+	get_tree().paused = false
+	_change_scene(SCENE_ONLINE)
+
+
+func goto_room() -> void:
+	get_tree().paused = false
+	_change_scene(SCENE_ROOM)
+
+
 func quit_game() -> void:
+	leave_online()
 	get_tree().quit()
 
+
+# --- online ---------------------------------------------------------------------
+
+func device_id() -> String:
+	return Settings.get_string("general", "device_id")
+
+
+func nickname() -> String:
+	var n := Settings.get_string("network", "nickname").strip_edges()
+	if n == "":
+		n = tr("NICK_DEFAULT") % device_id().substr(0, 4).to_upper()
+	return n
+
+
+func car_color() -> Color:
+	var def := VehicleRegistry.get_def(selected_car_id)
+	return def.color_slots[0] if def != null and def.color_slots.size() > 0 else Color.WHITE
+
+
+## Connects the NetClient; the caller listens to net.joined / net.join_failed.
+func join_server(host: String, port: int, ticket: String, room_code: String) -> Error:
+	var params := {
+		"ticket": ticket,
+		"identity": device_id(),
+		"nickname": nickname(),
+		"car_id": selected_car_id,
+		"room_code": room_code,
+		"color": car_color(),
+	}
+	Log.info("game", "joining %s:%d room %s" % [host, port, room_code if room_code != "" else NetProtocol.DIRECT_ROOM])
+	return net.connect_to(host, port, params)
+
+
+## "Create on this phone": starts a NetServer in this app and joins it (GDD §17 fallback).
+func start_lan_host(port: int = NetProtocol.DEFAULT_PORT) -> Error:
+	stop_lan_host()
+	lan_server = NetServer.new()
+	lan_server.name = "LanServer"
+	add_child(lan_server)
+	var err := lan_server.start_server(port, NetProtocol.MAX_PLAYERS + 2)
+	if err != OK:
+		stop_lan_host()
+		return err
+	return join_server("127.0.0.1", port, "", NetProtocol.DIRECT_ROOM)
+
+
+func stop_lan_host() -> void:
+	if lan_server != null:
+		lan_server.stop()
+		lan_server.queue_free()
+		lan_server = null
+
+
+func leave_online() -> void:
+	if net != null:
+		net.leave()
+	stop_lan_host()
+
+
+## IPv4 addresses of this device in private ranges (shown to the LAN guest).
+static func local_ipv4() -> PackedStringArray:
+	var out := PackedStringArray()
+	for a in IP.get_local_addresses():
+		if a.begins_with("192.168.") or a.begins_with("10.") or a.begins_with("172."):
+			if a.count(".") == 3:
+				out.append(a)
+	return out
+
+
+func _on_drive_started(_map_id: String) -> void:
+	# After a reconnect the server repeats STARTED; do not reload a world that is already running.
+	var cur := get_tree().current_scene
+	if cur == null or cur.scene_file_path != SCENE_TEST_TRACK:
+		goto_test_track()
+
+
+func _on_net_gave_up() -> void:
+	stop_lan_host()
+	Events.toast.emit(tr("NET_GAVE_UP"))
+
+
+# --- internals ------------------------------------------------------------------
 
 func _change_scene(path: String) -> void:
 	InputSetup.release_all()

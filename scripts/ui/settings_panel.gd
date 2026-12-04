@@ -87,6 +87,10 @@ func _build() -> void:
 	_slider_row("SET_SFX_VOLUME", 0.0, 1.0, 0.05, Settings.get_float("audio", "sfx"),
 		func(v: float) -> void: Settings.set_value("audio", "sfx", v))
 
+	_section("SET_DEV")
+	_text_row("SET_LOBBY_URL", Settings.get_string("network", "lobby_url"), "https://lobby.example.com",
+		func(t: String) -> void: Settings.set_value("network", "lobby_url", t.strip_edges()))
+
 	_section("SET_LANGUAGE")
 	_option_row("SET_LANGUAGE", LANG_KEYS, LANG_IDS.find(I18n.get_locale().substr(0, 2)),
 		func(i: int) -> void: I18n.set_locale.call_deferred(LANG_IDS[i]))
@@ -141,6 +145,16 @@ func _slider_row(key: String, lo: float, hi: float, step: float, value: float, o
 	s.focus_mode = Control.FOCUS_NONE
 	s.value_changed.connect(on_change)
 	h.add_child(s)
+
+
+func _text_row(key: String, value: String, placeholder: String, on_change: Callable) -> void:
+	var h := _row(key)
+	var e := LineEdit.new()
+	e.custom_minimum_size = Vector2(460, 64)
+	e.text = value
+	e.placeholder_text = placeholder
+	e.text_changed.connect(on_change)
+	h.add_child(e)
 
 
 func _button_row(key: String, on_press: Callable) -> void:

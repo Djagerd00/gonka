@@ -1,0 +1,294 @@
+class_name NetClient
+extends Node
+## Client side of the game protocol (GDD §13): connect + JOIN, send own car state
+## at 20 Hz, receive roster / snapshots / events, keep one NetInterpolator per remote
+## slot, ping for RTT, and reconnect automatically for up to 120 s (GDD §13.5).
+## Lives under the Game autoload so it survives scene changes.
+
+signal joined(slot: int, resume: bool)
+signal join_failed(reason: int)
+signal roster_changed
+signal drive_started(map_id: String)
+signal event_received(event: int, slot: int, state: NetCarState)
+signal connection_lost
+signal reconnected
+signal gave_up
+
+enum Status { IDLE, CONNECTING, IN_ROOM, RECONNECTING, FAILED }
+
+const RECONNECT_INTERVAL_MS := 2000
+const RECONNECT_WINDOW_MS := NetProtocol.SLOT_KEEP_MS
+const CONNECT_TIMEOUT_MS := 6000
+const PING_INTERVAL_MS := 1000
+
+var status: int = Status.IDLE
+var host := ""
+var port := NetProtocol.DEFAULT_PORT
+## JOIN parameters: ticket, identity, nickname, car_id, room_code, color.
+var params := {}
+var slot := -1
+var room_code := ""
+var room_state: int = NetProtocol.RoomState.LOBBY
+var host_slot := -1
+var map_id := ""
+var players: Array[Dictionary] = []
+var rtt_ms := 0.0
+var world_time_h := 10.0
+var last_fail := 0
+## Last own state the server knew (sent with JOIN_OK on resume).
+var resume_state: NetCarState
+var remote := {} # slot -> NetInterpolator
+var ghosts := {} # slot -> bool
+var clock := PlayoutClock.new()
+
+var _peer: ENetMultiplayerPeer
+var _attempt_started_ms := 0
+var _lost_at_ms := 0
+var _next_retry_ms := 0
+var _ping_at_ms := 0
+var _seq := 0
+var _server_dropped := false # set inside ENet poll, handled after it (never close a peer mid-poll)
+
+
+func connect_to(p_host: String, p_port: int, p_params: Dictionary) -> Error:
+	close()
+	host = p_host
+	port = p_port
+	params = p_params
+	slot = -1
+	players.clear()
+	remote.clear()
+	ghosts.clear()
+	clock.reset()
+	var err := _open()
+	if err == OK:
+		status = Status.CONNECTING
+	else:
+		status = Status.FAILED
+	return err
+
+
+## Leave the room on purpose (the server frees the slot at once).
+func leave() -> void:
+	if _peer != null and status == Status.IN_ROOM:
+		_send(NetProtocol.leave(), true)
+		_peer.poll()
+	close()
+
+
+func close() -> void:
+	if _peer != null:
+		_peer.close()
+		_peer = null
+	status = Status.IDLE
+
+
+func is_in_room() -> bool:
+	return status == Status.IN_ROOM
+
+
+func is_online() -> bool:
+	return status == Status.IN_ROOM or status == Status.RECONNECTING
+
+
+func is_host() -> bool:
+	return slot >= 0 and slot == host_slot
+
+
+func now_ms() -> int:
+	return Time.get_ticks_msec()
+
+
+func render_time_ms() -> float:
+	return clock.render_time(float(now_ms()))
+
+
+func send_state(st: NetCarState) -> void:
+	if status != Status.IN_ROOM:
+		return
+	_seq = (_seq + 1) & 0xFFFF
+	st.seq = _seq
+	st.ts = now_ms() & 0xFFFF
+	_send(NetProtocol.state(st), false)
+
+
+func send_ready(is_ready: bool) -> void:
+	if status == Status.IN_ROOM:
+		_send(NetProtocol.ready(is_ready), true)
+
+
+func send_start(p_map_id: String) -> void:
+	if status == Status.IN_ROOM:
+		_send(NetProtocol.start(p_map_id), true)
+
+
+func player(slot_id: int) -> Dictionary:
+	for p in players:
+		if int(p["slot"]) == slot_id:
+			return p
+	return {}
+
+
+func _process(_delta: float) -> void:
+	if _peer == null:
+		_tick_reconnect()
+		return
+	_server_dropped = false
+	_peer.poll()
+	while _peer != null and _peer.get_available_packet_count() > 0:
+		_handle(_peer.get_packet())
+	if _server_dropped:
+		_server_dropped = false
+		_on_server_dropped()
+	if _peer == null:
+		return
+	var now := now_ms()
+	var cs := _peer.get_connection_status()
+	if status == Status.CONNECTING or status == Status.RECONNECTING:
+		if cs == MultiplayerPeer.CONNECTION_DISCONNECTED or now - _attempt_started_ms > CONNECT_TIMEOUT_MS:
+			_attempt_failed()
+	elif status == Status.IN_ROOM and now >= _ping_at_ms:
+		_ping_at_ms = now + PING_INTERVAL_MS
+		_send(NetProtocol.ping(now), false)
+
+
+func _open() -> Error:
+	_peer = ENetMultiplayerPeer.new()
+	var err := _peer.create_client(host, port)
+	if err != OK:
+		_peer = null
+		return err
+	_peer.peer_connected.connect(_on_connected)
+	_peer.peer_disconnected.connect(_on_disconnected)
+	_attempt_started_ms = now_ms()
+	return OK
+
+
+func _on_connected(id: int) -> void:
+	if id != MultiplayerPeer.TARGET_PEER_SERVER:
+		return
+	var p := _peer.get_peer(MultiplayerPeer.TARGET_PEER_SERVER)
+	if p != null:
+		p.set_timeout(32, NetProtocol.PEER_TIMEOUT_MS - 2000, NetProtocol.PEER_TIMEOUT_MS)
+	var c: Color = params.get("color", Color.WHITE)
+	_send(NetProtocol.join(String(params.get("ticket", "")), String(params.get("identity", "")),
+		String(params.get("nickname", "")), String(params.get("car_id", "pico_city")),
+		String(params.get("room_code", "")), c), true)
+
+
+func _on_disconnected(id: int) -> void:
+	if id == MultiplayerPeer.TARGET_PEER_SERVER:
+		_server_dropped = true
+
+
+func _on_server_dropped() -> void:
+	if status == Status.IN_ROOM:
+		Log.warn("net", "connection to %s:%d lost, reconnecting" % [host, port])
+		_drop_peer()
+		status = Status.RECONNECTING
+		_lost_at_ms = now_ms()
+		_next_retry_ms = _lost_at_ms + 500
+		connection_lost.emit()
+	elif status == Status.CONNECTING or status == Status.RECONNECTING:
+		_attempt_failed()
+
+
+func _attempt_failed() -> void:
+	_drop_peer()
+	if status == Status.RECONNECTING:
+		_next_retry_ms = now_ms() + RECONNECT_INTERVAL_MS
+		return
+	status = Status.FAILED
+	join_failed.emit(NetProtocol.Fail.TIMEOUT if last_fail == 0 else last_fail)
+
+
+func _tick_reconnect() -> void:
+	if status != Status.RECONNECTING:
+		return
+	var now := now_ms()
+	if now - _lost_at_ms > RECONNECT_WINDOW_MS:
+		status = Status.FAILED
+		Log.warn("net", "reconnect window (%d s) is over" % (RECONNECT_WINDOW_MS / 1000))
+		gave_up.emit()
+		return
+	if now >= _next_retry_ms:
+		_next_retry_ms = now + RECONNECT_INTERVAL_MS
+		if _open() != OK:
+			_peer = null
+
+
+func _drop_peer() -> void:
+	if _peer != null:
+		_peer.close()
+		_peer = null
+
+
+func _handle(pkt: PackedByteArray) -> void:
+	var m := NetProtocol.decode(pkt)
+	if m.is_empty():
+		return
+	match int(m["type"]):
+		NetProtocol.Msg.JOIN_OK:
+			var was_reconnecting := status == Status.RECONNECTING
+			slot = int(m["slot"])
+			room_code = String(m["room_code"])
+			room_state = int(m["room_state"])
+			resume_state = m.get("last_state")
+			status = Status.IN_ROOM
+			last_fail = 0
+			_ping_at_ms = 0
+			if was_reconnecting:
+				reconnected.emit()
+			joined.emit(slot, bool(m["resume"]))
+		NetProtocol.Msg.JOIN_FAIL:
+			last_fail = int(m["reason"])
+			Log.warn("net", "join refused, reason %d" % last_fail)
+			_drop_peer()
+			status = Status.FAILED
+			join_failed.emit(last_fail)
+		NetProtocol.Msg.ROSTER:
+			room_state = int(m["room_state"])
+			host_slot = int(m["host_slot"])
+			players.assign(m["players"])
+			var alive := {}
+			for p in players:
+				alive[int(p["slot"])] = true
+			for s: int in remote.keys():
+				if not alive.has(s):
+					remote.erase(s)
+					ghosts.erase(s)
+			roster_changed.emit()
+		NetProtocol.Msg.STARTED:
+			map_id = String(m["map_id"])
+			room_state = NetProtocol.RoomState.DRIVING
+			drive_started.emit(map_id)
+		NetProtocol.Msg.SNAPSHOT:
+			var server_t := float(m["server_ms"])
+			clock.observe(server_t, float(now_ms()))
+			for e: Dictionary in m["entries"]:
+				var s := int(e["slot"])
+				if s == slot:
+					continue
+				if not remote.has(s):
+					remote[s] = NetInterpolator.new()
+				var interp: NetInterpolator = remote[s]
+				interp.push(server_t, e["state"])
+				ghosts[s] = bool(e["ghost"])
+		NetProtocol.Msg.PONG:
+			var sample := float(now_ms() - int(m["client_ms"]))
+			rtt_ms = sample if rtt_ms <= 0.0 else lerpf(rtt_ms, sample, 0.2)
+		NetProtocol.Msg.EVENT:
+			var st: NetCarState = m.get("state")
+			event_received.emit(int(m["event"]), int(m["slot"]), st)
+		NetProtocol.Msg.WORLD:
+			world_time_h = float(m["world_time_h"])
+
+
+func _send(bytes: PackedByteArray, reliable: bool) -> void:
+	if _peer == null or _peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
+		return
+	_peer.set_target_peer(MultiplayerPeer.TARGET_PEER_SERVER)
+	_peer.transfer_channel = 0
+	_peer.transfer_mode = (MultiplayerPeer.TRANSFER_MODE_RELIABLE if reliable
+		else MultiplayerPeer.TRANSFER_MODE_UNRELIABLE_ORDERED)
+	_peer.put_packet(bytes)

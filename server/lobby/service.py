@@ -1,0 +1,264 @@
+"""Lobby business logic (GDD §13.1, appendix B), independent of the web framework.
+
+main.py is a thin FastAPI layer over `Lobby`; tests exercise `Lobby` directly.
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import re
+import secrets
+import time
+import uuid
+from dataclasses import dataclass
+from typing import Callable
+
+from db import Database, default_profile_data, dumps, loads
+
+CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no O/0/I/1 (GDD §13.1)
+CODE_LENGTH = 6
+MAX_PLAYERS = 4
+MAX_ROOMS_PER_SERVER = 8  # GDD §3
+ROOM_IDLE_SECONDS = 600  # GDD §13.1: rooms without players > 10 min are removed
+SERVER_STALE_SECONDS = 30  # a game server without heartbeat for 30 s is not chosen
+TICKET_MAX_AGE_SECONDS = 24 * 3600
+
+DEVICE_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
+CAR_RE = re.compile(r"^[a-z0-9_]{1,32}$")
+NICK_BAD = re.compile(r"[\x00-\x1f\x7f]")
+
+
+class LobbyError(Exception):
+    def __init__(self, status: int, code: str, message: str = ""):
+        super().__init__(message or code)
+        self.status = status
+        self.code = code
+        self.message = message or code
+
+
+@dataclass
+class GameServer:
+    server_id: str
+    host: str
+    port: int
+
+
+def clean_nickname(raw: str | None, device_id: str) -> str:
+    nick = NICK_BAD.sub("", (raw or "").strip())[:16]
+    if len(nick) < 2:
+        suffix = hashlib.sha1(device_id.encode()).hexdigest()[:4].upper()
+        nick = f"Player-{suffix}"
+    return nick
+
+
+def normalize_code(code: str) -> str:
+    return (code or "").strip().upper()
+
+
+class Lobby:
+    def __init__(
+        self,
+        db: Database,
+        default_server: GameServer,
+        server_secret: str,
+        clock: Callable[[], float] = time.time,
+    ):
+        self.db = db
+        self.default_server = default_server
+        self.server_secret = server_secret
+        self.clock = clock
+
+    # --- profiles -----------------------------------------------------------
+
+    def create_profile(self, device_id: str, nickname: str | None = None) -> tuple[str, dict]:
+        """Anonymous account (GDD §3). Idempotent per device_id: returns the existing token."""
+        if not DEVICE_RE.match(device_id or ""):
+            raise LobbyError(400, "bad_device_id", "device_id must be 8-64 chars [A-Za-z0-9-]")
+        nick = clean_nickname(nickname, device_id)
+        now = self.clock()
+        with self.db.tx() as c:
+            row = c.execute("SELECT * FROM profiles WHERE device_id = ?", (device_id,)).fetchone()
+            if row is not None:
+                data = loads(row["data"])
+                if nickname and nick != row["nickname"]:
+                    data["nickname"] = nick
+                    c.execute("UPDATE profiles SET nickname = ?, data = ? WHERE id = ?", (nick, dumps(data), row["id"]))
+                return row["token"], self._public(row["id"], data)
+            pid = uuid.uuid4().hex
+            token = secrets.token_urlsafe(32)
+            data = default_profile_data(nick)
+            c.execute(
+                "INSERT INTO profiles(id, device_id, token, nickname, data, created) VALUES (?, ?, ?, ?, ?, ?)",
+                (pid, device_id, token, nick, dumps(data), now),
+            )
+            return token, self._public(pid, data)
+
+    def get_profile(self, token: str) -> dict:
+        row = self._profile_row(token)
+        return self._public(row["id"], loads(row["data"]))
+
+    # --- rooms ----------------------------------------------------------------
+
+    def create_room(self, token: str, car_id: str) -> dict:
+        profile = self._profile_row(token)
+        self._check_car(profile, car_id)
+        server = self._pick_server()
+        now = self.clock()
+        with self.db.tx() as c:
+            for _ in range(20):
+                code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
+                if c.execute("SELECT 1 FROM rooms WHERE code = ?", (code,)).fetchone() is None:
+                    break
+            else:
+                raise LobbyError(503, "no_free_code")
+            c.execute(
+                "INSERT INTO rooms(code, server_id, host, port, owner_id, created, last_active) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (code, server.server_id, server.host, server.port, profile["id"], now, now),
+            )
+            ticket = self._add_member(c, code, profile["id"], car_id, now)
+        return {"code": code, "host": server.host, "port": server.port, "join_ticket": ticket}
+
+    def join_room(self, token: str, code: str, car_id: str | None = None) -> dict:
+        profile = self._profile_row(token)
+        car = car_id or self._first_car(profile)
+        self._check_car(profile, car)
+        code = normalize_code(code)
+        now = self.clock()
+        with self.db.tx() as c:
+            room = c.execute("SELECT * FROM rooms WHERE code = ?", (code,)).fetchone()
+            if room is None:
+                raise LobbyError(404, "room_not_found")
+            is_member = c.execute(
+                "SELECT 1 FROM room_members WHERE code = ? AND profile_id = ?", (code, profile["id"])
+            ).fetchone()
+            if is_member is None:
+                count = c.execute("SELECT COUNT(*) FROM room_members WHERE code = ?", (code,)).fetchone()[0]
+                if count >= MAX_PLAYERS:
+                    raise LobbyError(409, "room_full")
+            ticket = self._add_member(c, code, profile["id"], car, now)
+            c.execute("UPDATE rooms SET last_active = ? WHERE code = ?", (now, code))
+        return {"code": code, "host": room["host"], "port": room["port"], "join_ticket": ticket}
+
+    def leave_room(self, token: str, code: str) -> None:
+        profile = self._profile_row(token)
+        code = normalize_code(code)
+        with self.db.tx() as c:
+            c.execute("DELETE FROM room_members WHERE code = ? AND profile_id = ?", (code, profile["id"]))
+            c.execute("DELETE FROM tickets WHERE code = ? AND profile_id = ?", (code, profile["id"]))
+
+    # --- game server API ---------------------------------------------------------
+
+    def check_secret(self, secret: str | None) -> None:
+        if not secret or not hmac.compare_digest(secret, self.server_secret):
+            raise LobbyError(401, "bad_server_secret")
+
+    def verify_ticket(self, ticket: str) -> dict:
+        """Called by the game server for every JOIN (GDD §13.1 step 3). Tickets stay valid
+        while the room exists, so the same ticket works for reconnects (GDD §13.5)."""
+        now = self.clock()
+        with self.db.tx() as c:
+            row = c.execute(
+                "SELECT t.profile_id, t.code, t.car_id, t.created, p.nickname FROM tickets t "
+                "JOIN profiles p ON p.id = t.profile_id JOIN rooms r ON r.code = t.code WHERE t.ticket = ?",
+                (ticket or "",),
+            ).fetchone()
+            if row is None or now - row["created"] > TICKET_MAX_AGE_SECONDS:
+                raise LobbyError(403, "bad_ticket")
+            c.execute("UPDATE rooms SET last_active = ? WHERE code = ?", (now, row["code"]))
+        return {"profile_id": row["profile_id"], "nickname": row["nickname"], "room_code": row["code"], "car_id": row["car_id"]}
+
+    def heartbeat(self, server_id: str, host: str, port: int, rooms: list[dict]) -> dict:
+        now = self.clock()
+        active = [r for r in rooms if int(r.get("players", 0)) > 0]
+        with self.db.tx() as c:
+            c.execute(
+                "INSERT INTO servers(server_id, host, port, rooms, last_seen) VALUES (?, ?, ?, ?, ?) "
+                "ON CONFLICT(server_id) DO UPDATE SET host = excluded.host, port = excluded.port, "
+                "rooms = excluded.rooms, last_seen = excluded.last_seen",
+                (server_id, host, int(port), str(len(rooms)), now),
+            )
+            for r in active:
+                c.execute("UPDATE rooms SET last_active = ? WHERE code = ?", (now, normalize_code(str(r.get("code", "")))))
+        self.cleanup()
+        return {"ok": True, "active_rooms": len(active)}
+
+    def cleanup(self) -> int:
+        """Removes rooms idle for more than 10 minutes, with their members and tickets."""
+        limit = self.clock() - ROOM_IDLE_SECONDS
+        with self.db.tx() as c:
+            codes = [r["code"] for r in c.execute("SELECT code FROM rooms WHERE last_active < ?", (limit,))]
+            for code in codes:
+                c.execute("DELETE FROM tickets WHERE code = ?", (code,))
+                c.execute("DELETE FROM room_members WHERE code = ?", (code,))
+                c.execute("DELETE FROM rooms WHERE code = ?", (code,))
+        return len(codes)
+
+    def stats(self) -> dict:
+        with self.db.tx() as c:
+            rooms = c.execute("SELECT COUNT(*) FROM rooms").fetchone()[0]
+            profiles = c.execute("SELECT COUNT(*) FROM profiles").fetchone()[0]
+            servers = c.execute(
+                "SELECT COUNT(*) FROM servers WHERE last_seen >= ?", (self.clock() - SERVER_STALE_SECONDS,)
+            ).fetchone()[0]
+        return {"rooms": rooms, "profiles": profiles, "servers": servers}
+
+    # --- helpers ------------------------------------------------------------------
+
+    def _profile_row(self, token: str):
+        if not token:
+            raise LobbyError(401, "no_token")
+        with self.db.tx() as c:
+            row = c.execute("SELECT * FROM profiles WHERE token = ?", (token,)).fetchone()
+        if row is None:
+            raise LobbyError(401, "bad_token")
+        return row
+
+    @staticmethod
+    def _first_car(profile_row) -> str:
+        cars = loads(profile_row["data"]).get("cars", [])
+        return cars[0]["id"] if cars else "pico_city"
+
+    @staticmethod
+    def _check_car(profile_row, car_id: str) -> None:
+        if not CAR_RE.match(car_id or ""):
+            raise LobbyError(400, "bad_car_id")
+        owned = {c.get("id") for c in loads(profile_row["data"]).get("cars", [])}
+        if car_id not in owned:
+            raise LobbyError(403, "car_not_owned")
+
+    def _add_member(self, c, code: str, profile_id: str, car_id: str, now: float) -> str:
+        c.execute(
+            "INSERT INTO room_members(code, profile_id, car_id, joined) VALUES (?, ?, ?, ?) "
+            "ON CONFLICT(code, profile_id) DO UPDATE SET car_id = excluded.car_id",
+            (code, profile_id, car_id, now),
+        )
+        c.execute("DELETE FROM tickets WHERE code = ? AND profile_id = ?", (code, profile_id))
+        ticket = secrets.token_urlsafe(24)
+        c.execute(
+            "INSERT INTO tickets(ticket, profile_id, code, car_id, created) VALUES (?, ?, ?, ?, ?)",
+            (ticket, profile_id, code, car_id, now),
+        )
+        return ticket
+
+    def _pick_server(self) -> GameServer:
+        """Least-loaded game server with a fresh heartbeat, else the configured default."""
+        now = self.clock()
+        with self.db.tx() as c:
+            rows = c.execute(
+                "SELECT s.server_id, s.host, s.port, "
+                "(SELECT COUNT(*) FROM rooms r WHERE r.server_id = s.server_id) AS n "
+                "FROM servers s WHERE s.last_seen >= ? ORDER BY n ASC",
+                (now - SERVER_STALE_SECONDS,),
+            ).fetchall()
+        for r in rows:
+            if r["n"] < MAX_ROOMS_PER_SERVER:
+                return GameServer(r["server_id"], r["host"], int(r["port"]))
+        if rows:
+            raise LobbyError(503, "servers_full")
+        return self.default_server
+
+    @staticmethod
+    def _public(pid: str, data: dict) -> dict:
+        out = dict(data)
+        out["id"] = pid
+        return out

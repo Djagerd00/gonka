@@ -14,6 +14,9 @@ var hud: Hud
 var pause_menu: PauseMenu
 var sun: DirectionalLight3D
 var env: Environment
+## Online session (M2): the world also shows the other players' cars.
+var online := false
+var sync: NetCarSync
 
 var _chunks: Array[MeshInstance3D] = []
 var _props: Array[MultiMeshInstance3D] = []
@@ -26,6 +29,7 @@ var _quality := "medium"
 
 
 func _ready() -> void:
+	online = Game.net != null and Game.net.is_online()
 	_show_loading()
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -44,6 +48,11 @@ func _ready() -> void:
 	_build_props()
 	_spawn_player()
 	_build_ui()
+	if online and car != null:
+		sync = NetCarSync.new()
+		sync.name = "NetCarSync"
+		add_child(sync)
+		sync.setup(Game.net, car, hud)
 	_apply_settings()
 	Settings.changed.connect(_on_setting_changed)
 	Events.back_requested.connect(_on_back)
@@ -185,8 +194,13 @@ func _spawn_transform() -> Transform3D:
 		return Transform3D(Basis.IDENTITY, Vector3(0, 2, 0))
 	var road: RoadBuilder.Road = roads[0]
 	var spawn: Dictionary = map.get("spawn", {})
-	var idx := road.index_at_distance(float(spawn.get("distance", 10.0)))
-	return road.transform_at(idx, 0.9)
+	var dist := float(spawn.get("distance", 10.0))
+	if online:
+		var resume := Game.net.resume_state
+		if resume != null:
+			return Transform3D(resume.basis(), resume.position + Vector3.UP * 0.6)
+		dist += float(maxi(Game.net.slot, 0)) * 14.0 # one car length + gap per slot
+	return road.transform_at(road.index_at_distance(dist), 0.9)
 
 
 func _build_ui() -> void:
@@ -225,8 +239,12 @@ func respawn() -> void:
 
 
 func toggle_pause() -> void:
-	var paused := not get_tree().paused
-	get_tree().paused = paused
+	var paused := not pause_menu.visible
+	if online:
+		# The world keeps running online: the car just stops taking input.
+		car.controls_enabled = not paused
+	else:
+		get_tree().paused = paused
 	InputSetup.release_all()
 	hud.on_paused(paused)
 	pause_menu.set_open(paused)

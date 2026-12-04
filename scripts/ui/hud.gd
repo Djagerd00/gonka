@@ -14,6 +14,7 @@ var _pause_btn: Button
 var _toast: Label
 var _toast_time := 0.0
 var _root: Control
+var _net_label: Label
 
 
 func _ready() -> void:
@@ -53,6 +54,12 @@ func _ready() -> void:
 	debug.name = "DebugOverlay"
 	_root.add_child(debug)
 
+	_net_label = UiTheme.make_label("", 22)
+	_net_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
+	_net_label.add_theme_constant_override("outline_size", 6)
+	_net_label.visible = false
+	_root.add_child(_net_label)
+
 	Events.toast.connect(show_toast)
 	get_viewport().size_changed.connect(_layout)
 	_layout.call_deferred()
@@ -69,6 +76,16 @@ func apply_settings() -> void:
 	touch.configure(Settings.get_string("controls", "scheme"), Settings.get_float("controls", "button_scale"))
 	debug.visible = Settings.get_bool("graphics", "show_fps")
 	_layout()
+
+
+## Online status line: nearest partner + link quality (GDD §12 HUD "статус напарника").
+func set_net_info(partner: String, link: String) -> void:
+	var text := partner
+	if link != "":
+		text = link if text == "" else "%s   %s" % [text, link]
+	_net_label.visible = text != ""
+	if _net_label.text != text:
+		_net_label.text = text
 
 
 func on_paused(paused: bool) -> void:
@@ -106,5 +123,6 @@ func _layout() -> void:
 	_toast.size = Vector2(vp.x * 0.7, 80)
 	_toast.position = Vector2(vp.x * 0.15, 24.0 + mt)
 	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	debug.position = Vector2(16.0 + ml, 12.0 + mt)
+	_net_label.position = Vector2(16.0 + ml, 12.0 + mt)
+	debug.position = Vector2(16.0 + ml, 48.0 + mt)
 	touch.layout()

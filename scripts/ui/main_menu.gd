@@ -1,6 +1,6 @@
 extends Control
-## Main menu. M1 exposes only what works: free drive on the test track and settings.
-## Online / garage / map / missions appear when their milestones land (GDD §15).
+## Main menu. Shows only what works: free drive, online (M2) and settings.
+## Garage / map / missions appear when their milestones land (GDD §15).
 
 var _settings: SettingsPanel
 
@@ -60,6 +60,9 @@ func _build() -> void:
 	var drive := UiTheme.make_button(tr("MENU_FREE_DRIVE"), 460)
 	drive.pressed.connect(Game.goto_test_track)
 	buttons.add_child(drive)
+	var online := UiTheme.make_button(tr("MENU_ONLINE"), 460)
+	online.pressed.connect(Game.goto_online_menu.bind(""))
+	buttons.add_child(online)
 	var settings_btn := UiTheme.make_button(tr("MENU_SETTINGS"), 460)
 	settings_btn.pressed.connect(_open_settings)
 	buttons.add_child(settings_btn)

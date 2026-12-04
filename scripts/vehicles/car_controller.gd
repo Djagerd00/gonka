@@ -10,6 +10,8 @@ extends RigidBody3D
 ## Lateral/assist constants were tuned with tools/sim/handling_ref.py.
 
 signal reset_requested
+## Emitted by teleport() (respawn / server correction); the net sync marks the next state TELEPORT.
+signal teleported
 
 const G := 9.81
 ## Peak friction multiplier on dry asphalt (arcade, > 1 g).
@@ -128,6 +130,7 @@ func teleport(xf: Transform3D) -> void:
 	_stuck_time = 0.0
 	if input != null:
 		input.reset()
+	teleported.emit()
 
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:

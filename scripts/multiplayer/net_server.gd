@@ -1,0 +1,354 @@
+class_name NetServer
+extends Node
+## Game server (GDD §3, §13): ENet on UDP, up to 8 rooms per process, ticket check
+## with the lobby, heartbeats, 20 Hz snapshots, reconnects. Used by the dedicated
+## server (server/game/server_main.gd), by the "host on this phone" LAN mode and by
+## the in-process integration test. No UI and no assets here.
+
+signal room_closed(code: String)
+
+const SNAPSHOT_INTERVAL := 1.0 / float(NetProtocol.SNAPSHOT_HZ)
+const HEARTBEAT_INTERVAL := 10.0 # GDD §13.1
+const WORLD_INTERVAL := 5.0 # GDD §13.2
+const MAX_ROOMS := 8
+const DAY_LENGTH_S := 1200.0 # GDD §5.3: 24 game hours = 20 real minutes
+
+var port := NetProtocol.DEFAULT_PORT
+## Lobby base URL, e.g. http://lobby:8080. Empty = no lobby (direct/LAN mode).
+var lobby_url := ""
+var server_secret := ""
+var server_id := "game-1"
+## Address the lobby hands to clients (public IP / DNS of this server).
+var public_host := "127.0.0.1"
+## Accept JOIN without a ticket (direct IP / LAN). Always true without a lobby.
+var allow_direct := true
+var rooms := {} # code -> NetRoom
+
+var _peer: ENetMultiplayerPeer
+var _peer_room := {} # peer_id -> room code
+var _connected_at := {} # peer_id -> ms, until JOIN is accepted
+var _verifying := {} # peer_id -> true while the lobby checks the ticket
+var _snap_acc := 0.0
+var _hb_acc := 0.0
+var _world_acc := 0.0
+var _started_ms := 0
+
+
+func start_server(p_port: int, max_clients: int = 64) -> Error:
+	stop()
+	_peer = ENetMultiplayerPeer.new()
+	var err := _peer.create_server(p_port, max_clients)
+	if err != OK:
+		_peer = null
+		return err
+	port = p_port
+	_started_ms = Time.get_ticks_msec()
+	_peer.peer_connected.connect(_on_peer_connected)
+	_peer.peer_disconnected.connect(_on_peer_disconnected)
+	if lobby_url == "":
+		allow_direct = true
+	Log.info("net", "server on UDP %d (lobby: %s, direct: %s)" % [port, lobby_url if lobby_url != "" else "none", allow_direct])
+	return OK
+
+
+func stop() -> void:
+	if _peer != null:
+		_peer.close()
+		_peer = null
+	rooms.clear()
+	_peer_room.clear()
+	_connected_at.clear()
+	_verifying.clear()
+
+
+func is_running() -> bool:
+	return _peer != null
+
+
+func server_ms() -> int:
+	return Time.get_ticks_msec() - _started_ms + 1
+
+
+func _process(delta: float) -> void:
+	if _peer == null:
+		return
+	_peer.poll()
+	while _peer != null and _peer.get_available_packet_count() > 0:
+		var from := _peer.get_packet_peer()
+		var pkt := _peer.get_packet()
+		_handle(from, pkt)
+	if _peer == null:
+		return
+	var now := server_ms()
+	_tick_rooms(now)
+	_kick_silent_peers(now)
+	_snap_acc += delta
+	if _snap_acc >= SNAPSHOT_INTERVAL:
+		_snap_acc = fmod(_snap_acc, SNAPSHOT_INTERVAL)
+		_send_snapshots(now)
+	_world_acc += delta
+	if _world_acc >= WORLD_INTERVAL:
+		_world_acc = 0.0
+		_send_world(now)
+	_hb_acc += delta
+	if lobby_url != "" and _hb_acc >= HEARTBEAT_INTERVAL:
+		_hb_acc = 0.0
+		_heartbeat()
+
+
+# --- connections -------------------------------------------------------------
+
+func _on_peer_connected(id: int) -> void:
+	_connected_at[id] = server_ms()
+	var p := _peer.get_peer(id)
+	if p != null:
+		# ENet drops a silent peer after ~5 s (GDD §13.5).
+		p.set_timeout(32, NetProtocol.PEER_TIMEOUT_MS - 2000, NetProtocol.PEER_TIMEOUT_MS)
+
+
+func _on_peer_disconnected(id: int) -> void:
+	_connected_at.erase(id)
+	_verifying.erase(id)
+	if not _peer_room.has(id):
+		return
+	var code: String = _peer_room[id]
+	_peer_room.erase(id)
+	var room: NetRoom = rooms.get(code)
+	if room == null:
+		return
+	var slot := room.peer_lost(id, server_ms())
+	if slot != null:
+		Log.info("net", "room %s: slot %d lost connection" % [code, slot.id])
+		_broadcast(room, NetProtocol.event(NetProtocol.Event.PLAYER_LOST, slot.id), true)
+
+
+func _kick_silent_peers(now: int) -> void:
+	for id: int in _connected_at.keys():
+		if not _verifying.has(id) and now - int(_connected_at[id]) > NetProtocol.JOIN_DEADLINE_MS:
+			_fail(id, NetProtocol.Fail.TIMEOUT)
+
+
+# --- messages ----------------------------------------------------------------
+
+func _handle(from: int, pkt: PackedByteArray) -> void:
+	var m := NetProtocol.decode(pkt)
+	if m.is_empty():
+		return
+	var t: int = m["type"]
+	if t == NetProtocol.Msg.JOIN:
+		_on_join(from, m)
+		return
+	if t == NetProtocol.Msg.PING:
+		_send(from, NetProtocol.pong(int(m["client_ms"]), server_ms()), false)
+		return
+	var room := _room_of(from)
+	if room == null:
+		return
+	match t:
+		NetProtocol.Msg.STATE:
+			_on_state(room, from, m["state"])
+		NetProtocol.Msg.READY:
+			room.set_ready(from, bool(m["ready"]))
+		NetProtocol.Msg.START:
+			if room.start(from, String(m["map_id"])):
+				Log.info("net", "room %s: drive started on %s" % [room.code, room.map_id])
+				_broadcast(room, NetProtocol.started(room.map_id), true)
+		NetProtocol.Msg.LEAVE:
+			var slot := room.leave(from)
+			_peer_room.erase(from)
+			if slot != null:
+				_broadcast(room, NetProtocol.event(NetProtocol.Event.PLAYER_LEFT, slot.id), true)
+			_peer.disconnect_peer(from)
+	_flush_roster(room)
+
+
+func _on_join(from: int, m: Dictionary) -> void:
+	if int(m["version"]) != NetProtocol.VERSION:
+		_fail(from, NetProtocol.Fail.BAD_VERSION)
+		return
+	var ticket := String(m["ticket"])
+	if ticket != "" and lobby_url != "":
+		_verify_ticket(from, m)
+		return
+	if not allow_direct:
+		_fail(from, NetProtocol.Fail.BAD_TICKET)
+		return
+	var code := String(m["room_code"]).strip_edges().to_upper()
+	if code == "":
+		code = NetProtocol.DIRECT_ROOM
+	var identity := "dev:" + String(m["identity"])
+	_admit(from, identity, String(m["nickname"]), String(m["car_id"]), m["color"], code)
+
+
+func _admit(peer_id: int, identity: String, nickname: String, car_id: String, color: Color, code: String) -> void:
+	_connected_at.erase(peer_id)
+	_verifying.erase(peer_id)
+	var room: NetRoom = rooms.get(code)
+	if room == null:
+		if rooms.size() >= MAX_ROOMS:
+			_fail(peer_id, NetProtocol.Fail.SERVER_FULL)
+			return
+		room = NetRoom.new(code)
+		rooms[code] = room
+		Log.info("net", "room %s created" % code)
+	var def := VehicleRegistry.get_def(car_id)
+	if def == null:
+		car_id = "pico_city"
+		def = VehicleRegistry.get_def(car_id)
+	var top := def.top_speed_kph * 1.1 if def != null else 250.0 # +10%: tuning/tyres
+	var nick := nickname.strip_edges().left(16)
+	if nick == "":
+		nick = "Player"
+	var res := room.join(identity, peer_id, nick, car_id, color, top, server_ms())
+	if not bool(res["ok"]):
+		_fail(peer_id, int(res["fail"]))
+		return
+	var slot: NetRoom.Slot = res["slot"]
+	var replaced: int = res["replaced_peer"]
+	if replaced != 0:
+		_peer_room.erase(replaced)
+		_peer.disconnect_peer(replaced)
+	_peer_room[peer_id] = code
+	var resume: bool = res["resume"]
+	_send(peer_id, NetProtocol.join_ok(slot.id, code, server_ms(), room.state, resume, slot.last_state if resume else null), true)
+	if room.state == NetProtocol.RoomState.DRIVING:
+		_send(peer_id, NetProtocol.started(room.map_id), true)
+	if resume:
+		_broadcast(room, NetProtocol.event(NetProtocol.Event.PLAYER_BACK, slot.id), true)
+	Log.info("net", "room %s: %s %s slot %d (peer %d)" % [code, nick, "resumed" if resume else "joined", slot.id, peer_id])
+	_flush_roster(room)
+
+
+func _on_state(room: NetRoom, from: int, st: NetCarState) -> void:
+	var res := room.on_state(from, st, server_ms())
+	if bool(res.get("accepted", false)):
+		return
+	var correction: NetCarState = res.get("correction")
+	if correction != null:
+		var slot := room.find_by_peer(from)
+		_send(from, NetProtocol.event(NetProtocol.Event.CORRECTION, slot.id if slot else 0, correction), true)
+	if bool(res.get("kick", false)):
+		Log.warn("net", "room %s: peer %d kicked after repeated violations" % [room.code, from])
+		_fail(from, NetProtocol.Fail.KICKED)
+
+
+func _fail(peer_id: int, reason: int) -> void:
+	_connected_at.erase(peer_id)
+	_verifying.erase(peer_id)
+	_send(peer_id, NetProtocol.join_fail(reason), true)
+	var room := _room_of(peer_id)
+	if room != null:
+		room.leave(peer_id)
+		_peer_room.erase(peer_id)
+		_flush_roster(room)
+	if _peer != null:
+		_peer.disconnect_peer(peer_id) # graceful: queued packets are sent first
+
+
+# --- rooms -------------------------------------------------------------------
+
+func _room_of(peer_id: int) -> NetRoom:
+	if not _peer_room.has(peer_id):
+		return null
+	var room: NetRoom = rooms.get(_peer_room[peer_id])
+	return room
+
+
+func _tick_rooms(now: int) -> void:
+	for code: String in rooms.keys():
+		var room: NetRoom = rooms[code]
+		for slot_id in room.tick(now):
+			_broadcast(room, NetProtocol.event(NetProtocol.Event.PLAYER_LEFT, slot_id), true)
+		_flush_roster(room)
+		if room.closed:
+			rooms.erase(code)
+			Log.info("net", "room %s closed (empty for %d s)" % [code, NetProtocol.EMPTY_ROOM_CLOSE_MS / 1000])
+			room_closed.emit(code)
+
+
+func _flush_roster(room: NetRoom) -> void:
+	if not room.roster_dirty:
+		return
+	room.roster_dirty = false
+	_broadcast(room, NetProtocol.roster(room.state, room.host_slot, room.roster_players()), true)
+
+
+func _send_snapshots(now: int) -> void:
+	for room: NetRoom in rooms.values():
+		if room.state != NetProtocol.RoomState.DRIVING:
+			continue
+		for s in room.slots:
+			if not s.connected():
+				continue
+			var entries := room.snapshot_entries(s.id)
+			if not entries.is_empty():
+				_send(s.peer_id, NetProtocol.snapshot(now, entries), false)
+
+
+func _send_world(now: int) -> void:
+	var hours := fmod(float(now) / 1000.0 / DAY_LENGTH_S * 24.0 + 10.0, 24.0)
+	for room: NetRoom in rooms.values():
+		_broadcast(room, NetProtocol.world(now, hours, 0), true)
+
+
+func _broadcast(room: NetRoom, bytes: PackedByteArray, reliable: bool) -> void:
+	for peer_id in room.connected_peers():
+		_send(peer_id, bytes, reliable)
+
+
+func _send(peer_id: int, bytes: PackedByteArray, reliable: bool) -> void:
+	if _peer == null or peer_id == 0:
+		return
+	_peer.set_target_peer(peer_id)
+	_peer.transfer_channel = 0
+	_peer.transfer_mode = (MultiplayerPeer.TRANSFER_MODE_RELIABLE if reliable
+		else MultiplayerPeer.TRANSFER_MODE_UNRELIABLE_ORDERED)
+	_peer.put_packet(bytes)
+
+
+# --- lobby (HTTP) ------------------------------------------------------------
+
+func _verify_ticket(peer_id: int, m: Dictionary) -> void:
+	_verifying[peer_id] = true
+	var req := HTTPRequest.new()
+	req.timeout = 5.0
+	add_child(req)
+	req.request_completed.connect(_on_verified.bind(peer_id, m, req))
+	var headers := PackedStringArray(["Content-Type: application/json", "X-Server-Secret: " + server_secret])
+	var body := JSON.stringify({"join_ticket": String(m["ticket"])})
+	if req.request(lobby_url.trim_suffix("/") + "/internal/verify", headers, HTTPClient.METHOD_POST, body) != OK:
+		req.queue_free()
+		_fail(peer_id, NetProtocol.Fail.BAD_TICKET)
+
+
+func _on_verified(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray,
+		peer_id: int, m: Dictionary, req: HTTPRequest) -> void:
+	req.queue_free()
+	if not _verifying.has(peer_id):
+		return # peer left while we were asking
+	var data: Variant = JSON.parse_string(body.get_string_from_utf8()) if result == HTTPRequest.RESULT_SUCCESS else null
+	if code != 200 or not (data is Dictionary):
+		Log.warn("net", "ticket rejected for peer %d (http %d, result %d)" % [peer_id, code, result])
+		_fail(peer_id, NetProtocol.Fail.BAD_TICKET)
+		return
+	var d: Dictionary = data
+	_admit(peer_id, "p:" + String(d.get("profile_id", "")), String(d.get("nickname", m["nickname"])),
+		String(d.get("car_id", m["car_id"])), m["color"], String(d.get("room_code", "")).to_upper())
+
+
+func _heartbeat() -> void:
+	var list := []
+	for room: NetRoom in rooms.values():
+		list.append({"code": room.code, "players": room.connected_count()})
+	var req := HTTPRequest.new()
+	req.timeout = 5.0
+	add_child(req)
+	req.request_completed.connect(func(_r: int, c: int, _h: PackedStringArray, _b: PackedByteArray) -> void:
+		if c != 200:
+			Log.warn("net", "lobby heartbeat failed (http %d)" % c)
+		req.queue_free()
+	)
+	var headers := PackedStringArray(["Content-Type: application/json", "X-Server-Secret: " + server_secret])
+	var body := JSON.stringify({"server_id": server_id, "host": public_host, "port": port, "rooms": list})
+	if req.request(lobby_url.trim_suffix("/") + "/internal/heartbeat", headers, HTTPClient.METHOD_POST, body) != OK:
+		req.queue_free()

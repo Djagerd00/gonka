@@ -5,7 +5,7 @@ MENU_FREE_DRIVE,Free drive
 MENU_SETTINGS,Settings
 MENU_QUIT,Quit
 MENU_VERSION,Version %s
-MENU_MILESTONE_NOTE,"Build M1: offline driving on the test track. Online, garage and missions arrive in later milestones."
+MENU_MILESTONE_NOTE,Build M2: driving on the test track and online for two — rooms by code or on the same Wi-Fi. Garage and missions arrive in later milestones.
 LOADING,Loading…
 LOADING_TERRAIN,Building the coast…
 HINT_CONTROLS,"Steer with the left buttons, gas and brake on the right. Drag on the screen to look around."
@@ -55,3 +55,70 @@ DBG_STATS,FPS %.0f · %.1f ms · DC %d · %dk tri · %s
 DBG_CAR,%.0f km/h · %.0f rpm · slip %.0f° · wheels down %d
 CAR_PICO_CITY,Pico City
 CAT_STREET,Street
+MENU_ONLINE,Online
+NICK_DEFAULT,Racer-%s
+ONLINE_TITLE,Online
+ONLINE_NICK,Nickname
+ONLINE_INTERNET,Over the internet
+ONLINE_CREATE,Create a room
+ONLINE_CODE_HINT,CODE
+ONLINE_JOIN,Join by code
+ONLINE_NO_LOBBY,"No lobby server set. Add its address in Settings → Developer, or play on the same Wi-Fi."
+ONLINE_LAN,On the same Wi-Fi
+ONLINE_LAN_HOST,Host on this phone
+ONLINE_ADDR_HINT,IP:port
+ONLINE_CONNECT,Connect
+ONLINE_BACK,Back
+ONLINE_CONTACTING,Contacting the lobby…
+ONLINE_CREATING,Creating a room…
+ONLINE_JOINING,Looking for room %s…
+ONLINE_CONNECTING,Connecting to %s:%d…
+ONLINE_CONNECT_ERROR,Could not connect to the server
+ONLINE_HOSTING,Starting a server on this phone…
+ONLINE_HOST_ERROR,Could not start the server: %s
+ONLINE_BAD_CODE,The room code has 6 letters and digits
+ONLINE_BAD_ADDR,Enter an address like 192.168.1.5:7777
+ROOM_TITLE,Room %s
+ROOM_COPY,Copy code
+ROOM_COPIED,Code copied — send it to a friend
+ROOM_LAN_ADDR,Your friend connects to: %s (port %d)
+ROOM_YOU,%s (you)
+ROOM_HOST,host
+ROOM_IS_READY,ready
+ROOM_NOT_READY,not ready
+ROOM_NO_LINK,no connection
+ROOM_READY,Ready
+ROOM_START,Let's go!
+ROOM_LEAVE,Leave
+ROOM_HINT_HOST,Everyone is ready — you can start
+ROOM_WAIT_READY,Waiting for everyone to press Ready
+ROOM_HINT_GUEST,Press Ready — the host starts the drive
+HUD_PARTNER,%s · %.0f m
+HUD_ALONE,Room %s · waiting for a partner
+HUD_PING,ping %.0f ms
+HUD_RECONNECTING,connection lost — reconnecting…
+NET_LOST,"Lost the server, reconnecting…"
+NET_BACK,Connection restored
+NET_GAVE_UP,Could not get back into the room within 2 minutes
+NET_NO_LINK_TAG,%s (no connection)
+NET_PLAYER_LOST,%s lost connection
+NET_PLAYER_BACK,%s is back
+NET_PLAYER_LEFT,%s left the room
+NET_FAIL_1,Game version differs from the server — update the app
+NET_FAIL_2,The server refused the room ticket
+NET_FAIL_3,The room is full (4 players)
+NET_FAIL_4,Room not found
+NET_FAIL_5,"The server is full, try later"
+NET_FAIL_6,The server disconnected you for suspicious data
+NET_FAIL_7,The server does not respond
+LOBBY_ERR_GENERIC,Lobby error: %s
+LOBBY_ERR_NO_LOBBY_URL,No lobby address set
+LOBBY_ERR_NETWORK,The lobby is unreachable — check the internet and the address
+LOBBY_ERR_REQUEST_FAILED,Could not send the request to the lobby
+LOBBY_ERR_ROOM_NOT_FOUND,No room with this code
+LOBBY_ERR_ROOM_FULL,The room is full (4 players)
+LOBBY_ERR_BAD_TOKEN,"Profile not found on the server, try again"
+LOBBY_ERR_CAR_NOT_OWNED,You do not own this car
+LOBBY_ERR_SERVERS_FULL,All game servers are busy
+SET_DEV,Developer
+SET_LOBBY_URL,Lobby address

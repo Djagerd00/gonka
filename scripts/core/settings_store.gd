@@ -39,6 +39,13 @@ const DEFAULTS := {
 		"language": "ru",
 		"device_id": "",
 	},
+	"network": {
+		"lobby_url": "", # e.g. https://lobby.example.com (developer setting, GDD §3)
+		"profile_token": "", # cache of the lobby token
+		"nickname": "",
+		"last_direct": "", # last "IP:port" used for a direct / LAN connection
+		"last_code": "",
+	},
 }
 
 var path: String = DEFAULT_PATH

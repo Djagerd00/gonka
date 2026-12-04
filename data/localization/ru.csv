@@ -5,7 +5,7 @@ MENU_FREE_DRIVE,Свободная езда
 MENU_SETTINGS,Настройки
 MENU_QUIT,Выход
 MENU_VERSION,Версия %s
-MENU_MILESTONE_NOTE,"Сборка M1: оффлайн-вождение на тестовой трассе. Онлайн, гараж и задания появятся в следующих этапах."
+MENU_MILESTONE_NOTE,Сборка M2: езда на тестовой трассе и онлайн на двоих — комнаты по коду или в одной Wi-Fi сети. Гараж и задания появятся в следующих этапах.
 LOADING,Загрузка…
 LOADING_TERRAIN,Строим берег…
 HINT_CONTROLS,"Руль — кнопки слева, газ и тормоз — справа. Проведите пальцем по экрану, чтобы осмотреться."
@@ -55,3 +55,70 @@ DBG_STATS,FPS %.0f · %.1f мс · DC %d · %dk tri · %s
 DBG_CAR,%.0f км/ч · %.0f об/мин · снос %.0f° · колёс на земле %d
 CAR_PICO_CITY,Pico City
 CAT_STREET,Городские
+MENU_ONLINE,Онлайн
+NICK_DEFAULT,Гонщик-%s
+ONLINE_TITLE,Онлайн
+ONLINE_NICK,Ник
+ONLINE_INTERNET,Через интернет
+ONLINE_CREATE,Создать комнату
+ONLINE_CODE_HINT,КОД
+ONLINE_JOIN,Войти по коду
+ONLINE_NO_LOBBY,Сервер лобби не указан. Добавьте адрес в Настройки → Для разработчика или играйте в одной Wi-Fi сети.
+ONLINE_LAN,В одной Wi-Fi сети
+ONLINE_LAN_HOST,Создать на этом телефоне
+ONLINE_ADDR_HINT,IP:порт
+ONLINE_CONNECT,Подключиться
+ONLINE_BACK,Назад
+ONLINE_CONTACTING,Связываемся с лобби…
+ONLINE_CREATING,Создаём комнату…
+ONLINE_JOINING,Ищем комнату %s…
+ONLINE_CONNECTING,Подключаемся к %s:%d…
+ONLINE_CONNECT_ERROR,Не удалось подключиться к серверу
+ONLINE_HOSTING,Запускаем сервер на телефоне…
+ONLINE_HOST_ERROR,Не удалось запустить сервер: %s
+ONLINE_BAD_CODE,Код комнаты — 6 букв и цифр
+ONLINE_BAD_ADDR,Введите адрес в виде 192.168.1.5:7777
+ROOM_TITLE,Комната %s
+ROOM_COPY,Скопировать код
+ROOM_COPIED,Код скопирован — отправьте его другу
+ROOM_LAN_ADDR,Друг подключается по адресу: %s (порт %d)
+ROOM_YOU,%s (вы)
+ROOM_HOST,хост
+ROOM_IS_READY,готов
+ROOM_NOT_READY,не готов
+ROOM_NO_LINK,нет связи
+ROOM_READY,Готов
+ROOM_START,Поехали!
+ROOM_LEAVE,Выйти
+ROOM_HINT_HOST,Все готовы — можно стартовать
+ROOM_WAIT_READY,"Ждём, пока все нажмут «Готов»"
+ROOM_HINT_GUEST,Нажмите «Готов» — хост начнёт заезд
+HUD_PARTNER,%s · %.0f м
+HUD_ALONE,Комната %s · ждём напарника
+HUD_PING,пинг %.0f мс
+HUD_RECONNECTING,нет связи — переподключение…
+NET_LOST,"Связь с сервером потеряна, переподключаемся…"
+NET_BACK,Связь восстановлена
+NET_GAVE_UP,Не удалось вернуться в комнату за 2 минуты
+NET_NO_LINK_TAG,%s (нет связи)
+NET_PLAYER_LOST,%s потерял связь
+NET_PLAYER_BACK,%s вернулся
+NET_PLAYER_LEFT,%s вышел из комнаты
+NET_FAIL_1,Версия игры не совпадает с сервером — обновите приложение
+NET_FAIL_2,Сервер не принял пропуск в комнату
+NET_FAIL_3,Комната заполнена (4 игрока)
+NET_FAIL_4,Комната не найдена
+NET_FAIL_5,"Сервер переполнен, попробуйте позже"
+NET_FAIL_6,Сервер отключил вас за подозрительные данные
+NET_FAIL_7,Сервер не отвечает
+LOBBY_ERR_GENERIC,Ошибка лобби: %s
+LOBBY_ERR_NO_LOBBY_URL,Адрес лобби не указан
+LOBBY_ERR_NETWORK,Лобби недоступно — проверьте интернет и адрес
+LOBBY_ERR_REQUEST_FAILED,Не удалось отправить запрос в лобби
+LOBBY_ERR_ROOM_NOT_FOUND,Комната с таким кодом не найдена
+LOBBY_ERR_ROOM_FULL,Комната заполнена (4 игрока)
+LOBBY_ERR_BAD_TOKEN,"Профиль не найден на сервере, попробуйте ещё раз"
+LOBBY_ERR_CAR_NOT_OWNED,У вас нет этой машины
+LOBBY_ERR_SERVERS_FULL,Все игровые серверы заняты
+SET_DEV,Для разработчика
+SET_LOBBY_URL,Адрес лобби

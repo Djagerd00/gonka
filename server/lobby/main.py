@@ -1,0 +1,123 @@
+"""Road Buddies lobby service (GDD §3, §13.1, appendix B).
+
+Run:  uvicorn main:app --host 0.0.0.0 --port 8080   (from server/lobby)
+Env:  RB_DB_PATH, RB_SERVER_SECRET, RB_GAME_HOST, RB_GAME_PORT  (see config.py)
+"""
+from __future__ import annotations
+
+import time
+
+from fastapi import Depends, FastAPI, Header, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+
+from config import Config
+from db import Database
+from service import GameServer, Lobby, LobbyError
+
+VERSION = "1"
+
+
+class ProfileIn(BaseModel):
+    device_id: str = Field(min_length=1, max_length=64)
+    nickname: str | None = Field(default=None, max_length=64)
+
+
+class RoomCreateIn(BaseModel):
+    car_id: str = Field(default="pico_city", max_length=32)
+
+
+class RoomJoinIn(BaseModel):
+    code: str = Field(min_length=1, max_length=16)
+    car_id: str | None = Field(default=None, max_length=32)
+
+
+class VerifyIn(BaseModel):
+    join_ticket: str = Field(min_length=1, max_length=128)
+
+
+class HeartbeatRoom(BaseModel):
+    code: str
+    players: int = 0
+
+
+class HeartbeatIn(BaseModel):
+    server_id: str = Field(min_length=1, max_length=64)
+    host: str = Field(min_length=1, max_length=255)
+    port: int = Field(ge=1, le=65535)
+    rooms: list[HeartbeatRoom] = []
+
+
+def create_app(config: Config | None = None) -> FastAPI:
+    cfg = config or Config.from_env()
+    lobby = Lobby(Database(cfg.db_path), GameServer("default", cfg.game_host, cfg.game_port), cfg.server_secret)
+    app = FastAPI(title="Road Buddies Lobby", version=VERSION)
+    app.state.lobby = lobby
+    app.state.last_cleanup = 0.0
+
+    @app.exception_handler(LobbyError)
+    async def _lobby_error(_request: Request, exc: LobbyError) -> JSONResponse:
+        return JSONResponse(status_code=exc.status, content={"error": exc.code, "message": exc.message})
+
+    @app.middleware("http")
+    async def _periodic_cleanup(request: Request, call_next):
+        now = time.time()
+        if now - app.state.last_cleanup > 30:
+            app.state.last_cleanup = now
+            lobby.cleanup()
+        return await call_next(request)
+
+    def bearer(authorization: str | None = Header(default=None)) -> str:
+        if not authorization or not authorization.lower().startswith("bearer "):
+            raise LobbyError(401, "no_token")
+        return authorization[7:].strip()
+
+    def server_auth(x_server_secret: str | None = Header(default=None)) -> None:
+        lobby.check_secret(x_server_secret)
+
+    @app.get("/v1/health")
+    def health() -> dict:
+        return {"ok": True, "version": VERSION, **lobby.stats()}
+
+    @app.post("/v1/profile")
+    def create_profile(body: ProfileIn) -> dict:
+        token, profile = lobby.create_profile(body.device_id, body.nickname)
+        return {"profile_token": token, "profile": profile}
+
+    @app.get("/v1/profile")
+    def get_profile(token: str = Depends(bearer)) -> dict:
+        return lobby.get_profile(token)
+
+    @app.post("/v1/rooms")
+    def create_room(body: RoomCreateIn, token: str = Depends(bearer)) -> dict:
+        return lobby.create_room(token, body.car_id)
+
+    @app.post("/v1/rooms/join")
+    def join_room(body: RoomJoinIn, token: str = Depends(bearer)) -> dict:
+        return lobby.join_room(token, body.code, body.car_id)
+
+    @app.post("/v1/rooms/{code}/leave")
+    def leave_room(code: str, token: str = Depends(bearer)) -> dict:
+        lobby.leave_room(token, code)
+        return {"ok": True}
+
+    @app.post("/internal/verify", dependencies=[Depends(server_auth)])
+    def verify(body: VerifyIn) -> dict:
+        return lobby.verify_ticket(body.join_ticket)
+
+    @app.post("/internal/heartbeat", dependencies=[Depends(server_auth)])
+    def heartbeat(body: HeartbeatIn) -> dict:
+        return lobby.heartbeat(body.server_id, body.host, body.port, [r.model_dump() for r in body.rooms])
+
+    @app.post("/internal/apply_reward", dependencies=[Depends(server_auth)])
+    def apply_reward() -> JSONResponse:
+        return JSONResponse(status_code=501, content={"error": "not_implemented", "message": "milestone M3"})
+
+    @app.post("/internal/purchase", dependencies=[Depends(server_auth)])
+    def purchase() -> JSONResponse:
+        return JSONResponse(status_code=501, content={"error": "not_implemented", "message": "milestone M4/M5"})
+
+    return app
+
+
+app = create_app()
