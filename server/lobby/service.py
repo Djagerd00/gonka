@@ -538,6 +538,53 @@ class Lobby:
 
         return self._garage_tx(token, change)
 
+    def cosmetic_car(self, token: str, car_id: str, slot: str, value: str) -> dict:
+        """M9 looks (GDD §6.6): buy an item once per car (catalog "cosmetics"), equip owned
+        ones for free; value "" takes the slot off."""
+        self._catalog_car(car_id)
+        items = self.catalog.get("cosmetics", {})
+        if slot not in items or (value and value not in items[slot]):
+            raise LobbyError(400, "bad_cosmetic")
+
+        def change(data: dict) -> None:
+            car = next((c for c in data["cars"] if c.get("id") == car_id), None)
+            if car is None:
+                raise LobbyError(403, "car_not_owned")
+            owned = car.setdefault("cosmetics", [])
+            fit = car.setdefault("fit", {})
+            key = f"{slot}:{value}"
+            if value and key not in owned:
+                price = int(items[slot][value])
+                if int(data.get("credits", 0)) < price:
+                    raise LobbyError(402, "not_enough_credits")
+                data["credits"] = int(data["credits"]) - price
+                owned.append(key)
+            fit[slot] = value
+
+        return self._garage_tx(token, change)
+
+    def repair_car(self, token: str, car_id: str, damage: int) -> dict:
+        """M9: repair the damage the client reports (0..100 %), catalog "repair_per_pct" Cr per %.
+        Lying only lowers the player's own bill for a cosmetic and power penalty."""
+        self._catalog_car(car_id)
+        dmg = int(damage)
+        if not 1 <= dmg <= 100:
+            raise LobbyError(400, "nothing_to_repair")
+        price = dmg * int(self.catalog.get("repair_per_pct", 8))
+
+        def change(data: dict) -> None:
+            car = next((c for c in data["cars"] if c.get("id") == car_id), None)
+            if car is None:
+                raise LobbyError(403, "car_not_owned")
+            if int(data.get("credits", 0)) < price:
+                raise LobbyError(402, "not_enough_credits")
+            data["credits"] = int(data["credits"]) - price
+            car["damage"] = 0
+            stats = data.setdefault("stats", {})
+            stats["repairs"] = int(stats.get("repairs", 0)) + 1
+
+        return self._garage_tx(token, change)
+
     def owns_car(self, profile_id: str, car_id: str) -> bool:
         with self.db.tx() as c:
             row = c.execute("SELECT data FROM profiles WHERE id = ?", (profile_id,)).fetchone()

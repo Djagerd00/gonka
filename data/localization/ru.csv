@@ -410,3 +410,37 @@ MISSION_FOREST_CIRCUIT_01,Гравийное кольцо
 MISSION_FOREST_DELIVERY_01,Посылка в лагерь
 MISSION_MOUNTAIN_RALLY_01,Ралли на льду
 MISSION_MOUNTAIN_CONVOY_01,Спуск колонной
+HUD_SLIPSTREAM,СЛИПСТРИМ
+HUD_DAMAGE,Повреждения %d %%
+GARAGE_REPAIR,Ремонт: %d %% за %d Cr
+GARAGE_DONE_REPAIR,Машина отремонтирована
+GARAGE_ERR_NOTHING_TO_REPAIR,Ремонтировать нечего
+GARAGE_TAB_STYLE,Стиль
+STYLE_SPOILER,Спойлер
+STYLE_DECAL,Наклейки
+STYLE_KIT,Обвес
+STYLE_NEON,Неон
+STYLE_NONE,—
+STYLE_LIP,Губа
+STYLE_WING,Антикрыло
+STYLE_STRIPES,Полосы
+STYLE_SIDE,Боковая
+STYLE_NUMBER,Номер
+STYLE_SPORT,Спорт
+STYLE_CYAN,Голубой
+STYLE_MAGENTA,Розовый
+STYLE_LIME,Лайм
+STYLE_ORANGE,Оранжевый
+GARAGE_DONE_STYLE,Стиль обновлён
+GARAGE_ERR_BAD_COSMETIC,Такой детали нет
+MISSION_FOREST_SURVIVAL_01,Погоня дронов
+MISSION_EV_CAUGHT,Дрон поймал вас!
+MISSION_EV_CAUGHT_OTHER,Дрон поймал: %s
+MISSION_EV_CHASE,Дроны-перехватчики взлетели!
+RESULTS_OUTCOME_4,Всех поймали
+EVENT_CACHE,Событие: тайник с грузом в %d м! Кто первый — тот забрал (%d с)
+EVENT_DASH,"Событие: спонтанный заезд! Точка в %d м, успейте за %d с"
+EVENT_TAKEN,Событие ваше! +%d Cr
+EVENT_TAKEN_OTHER,%s успел первым
+EVENT_EXPIRED,Событие закончилось
+SET_CAMERA_HOOD,Вид с капота

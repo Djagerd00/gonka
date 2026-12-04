@@ -68,6 +68,11 @@ def main():
             extra={"cargo": "fragile"})
     mission("mountain_rally_01", "checkpoint_rally", "MISSION_MOUNTAIN_RALLY_01", {"road": "ice_lake", "d": 450},
             [("ice_lake", 450, 1263, 100)], (2, 4), 4, 420, 150, 34, "rally", paired_every=3, speed=11.0)
+    # M9 (P2): Survival Drive — flee the interceptor drones along the highway.
+    mission("forest_survival_01", "survival", "MISSION_FOREST_SURVIVAL_01", {"road": "coast_hwy", "d": 1000},
+            [("coast_hwy", 1000, 2950, 150)], (2, 4), 3, 400, 140, 32, "street", speed=27.0,
+            extra={"params": {"chaser_top": 31.0, "chaser_accel": 6.0, "head_start_ms": 5000, "release_every_ms": 6000,
+                              "spawn_back": 140.0}})
     mission("mountain_convoy_01", "convoy", "MISSION_MOUNTAIN_CONVOY_01", {"road": "mountain_pass", "d": 900},
             [("mountain_pass", 900, 120, 130)], (2, 2), 4, 400, 140, 32, "cooperation", speed=13.0)
 

@@ -24,6 +24,9 @@ var results := {} # set once when a run shows its results
 var secrets: Array = []
 ## Found secrets to report: {"identity", "id", "credits", "duplicate", "saved"}.
 var secret_results: Array[Dictionary] = []
+## M9 random world events (GDD §9.3).
+var events_world: WorldEvents
+var _now_ms := 0
 var _next_run_id := 1
 var _found := {} # "identity|secret id" -> true (this session)
 var _secret_jobs := {} # nonce -> {"identity", "id"}
@@ -47,6 +50,8 @@ func use_defs(list: Array[MissionDef]) -> void:
 
 
 func tick(now_ms: int) -> void:
+	_now_ms = now_ms
+	_tick_world_events(now_ms)
 	if run != null:
 		run.tick(now_ms)
 		_collect()
@@ -77,6 +82,22 @@ func on_state(slot_id: int, prev: Vector3, st: NetCarState, reset: bool) -> void
 		run.on_state(slot_id, prev, st, reset)
 		_collect()
 	_check_secrets(slot_id, st.position)
+	if events_world != null:
+		var s := room.find_slot(slot_id)
+		if s != null:
+			events_world.on_state(slot_id, s.identity, st.position, _now_ms)
+			reward_jobs.append_array(events_world.reward_jobs)
+			events_world.reward_jobs.clear()
+
+
+func _tick_world_events(now_ms: int) -> void:
+	if events_world == null:
+		return
+	var players: Array = []
+	for s in room.slots:
+		if s.connected() and s.last_state != null:
+			players.append({"slot": s.id, "identity": s.identity, "pos": s.last_state.position})
+	events_world.tick(now_ms, players, run != null)
 
 
 func _check_secrets(slot_id: int, p: Vector3) -> void:
@@ -109,6 +130,8 @@ func on_command(slot_id: int, cmd: int, run_id: int) -> void:
 
 
 func reward_done(nonce: String, result: Dictionary) -> void:
+	if nonce.begins_with("event:"):
+		return # the taker already saw the planned credits (WORLD_EVENT closed)
 	if _secret_jobs.has(nonce):
 		var job: Dictionary = _secret_jobs[nonce]
 		_secret_jobs.erase(nonce)
@@ -158,6 +181,8 @@ func create_run(d: MissionDef) -> Mission:
 			m = MissionConvoy.new(d, room, roads, _next_run_id)
 		MissionDef.TYPE_RESCUE:
 			m = MissionRescue.new(d, room, roads, _next_run_id)
+		MissionDef.TYPE_SURVIVAL:
+			m = MissionSurvival.new(d, room, roads, _next_run_id)
 		_:
 			m = MissionSprint.new(d, room, roads, _next_run_id)
 	_next_run_id += 1

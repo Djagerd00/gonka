@@ -35,6 +35,7 @@ const DEFAULTS := {
 	"camera": {
 		"distance": 7.0, # 6..8 m (GDD §7.3)
 		"auto_return": true,
+		"hood": false, # M9: view from the hood (GDD §7.3 P2)
 	},
 	"general": {
 		"language": "ru",

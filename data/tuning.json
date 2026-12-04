@@ -10,5 +10,8 @@
  "palette": ["#f07838", "#e03030", "#c8203a", "#f2c230", "#9ccd3a", "#2e9e5b", "#2ec4b6", "#3a86d8",
              "#2d4fa0", "#7a4bd0", "#d14fa8", "#f5f5f0", "#b8bcc2", "#5a5f66", "#1e2024", "#8a5a3a"],
  "_rep_paints": "GDD §10.3: a special colour per reputation branch, unlocked at reputation level 3 (the lobby checks).",
- "rep_paints": {"street": "#ff2a8a", "rally": "#ff7a00", "offroad": "#6b8e23", "delivery": "#1fd1c1", "cooperation": "#ffd700"}
+ "rep_paints": {"street": "#ff2a8a", "rally": "#ff7a00", "offroad": "#6b8e23", "delivery": "#1fd1c1", "cooperation": "#ffd700"},
+ "_cosmetics": "M9 (GDD §6.6 P2): bought once per car, then equipped for free; the lobby keeps the same prices.",
+ "cosmetics": {"spoiler": {"lip": 600, "wing": 1200}, "decal": {"stripes": 400, "side": 400, "number": 500}, "kit": {"sport": 2000}, "neon": {"cyan": 1500, "magenta": 1500, "lime": 1500, "orange": 1500}},
+ "repair_per_pct": 8
 }

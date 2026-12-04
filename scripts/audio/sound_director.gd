@@ -114,7 +114,9 @@ func _on_mission_event(kind: int, slot: int, _cp: int, _ms: int) -> void:
 		Mission.Ev.FINISHED, Mission.Ev.RECORD:
 			if mine:
 				play("sfx_finish")
-		Mission.Ev.REJECTED, Mission.Ev.CARGO_BROKEN, Mission.Ev.TOW_BROKEN, Mission.Ev.ABORTED:
+		Mission.Ev.CHASE:
+			play("sfx_beep")
+		Mission.Ev.REJECTED, Mission.Ev.CARGO_BROKEN, Mission.Ev.TOW_BROKEN, Mission.Ev.ABORTED, Mission.Ev.CAUGHT:
 			if mine:
 				play("sfx_fail")
 

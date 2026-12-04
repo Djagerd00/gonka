@@ -17,6 +17,8 @@ signal gave_up
 signal mission_changed
 signal mission_event(kind: int, slot: int, cp: int, ms: int)
 signal results_received(results: Dictionary)
+## M9: a world event appeared (op 1) or closed (op 2).
+signal world_event_changed(op: int, ev: Dictionary)
 ## M7: traffic delays changed (TrafficView re-reads `traffic_delays`).
 signal traffic_changed
 ## M4: a secret was found (credits 0 and duplicate = found before).
@@ -57,6 +59,8 @@ var mission_rx_ms := 0
 var results := {}
 ## M7: NPC traffic delays from the server {npc id: ms}.
 var traffic_delays := {}
+## M9: the active world event {"id", "kind", "pos", "until_ms" (local clock)} or {}.
+var world_event := {}
 ## Bytes received from the server (bandwidth budget, GDD §13.3).
 var rx_bytes := 0
 
@@ -84,6 +88,7 @@ func connect_to(p_host: String, p_port: int, p_params: Dictionary) -> Error:
 	mission = {}
 	results = {}
 	traffic_delays = {}
+	world_event = {}
 	var err := _open()
 	if err == OK:
 		status = Status.CONNECTING
@@ -381,6 +386,12 @@ func _handle(pkt: PackedByteArray) -> void:
 		NetProtocol.Msg.RESULTS:
 			results = m
 			results_received.emit(m)
+		NetProtocol.Msg.WORLD_EVENT:
+			if int(m["op"]) == 1:
+				world_event = {"id": m["id"], "kind": m["kind"], "pos": m["pos"], "until_ms": now_ms() + int(m["left_ms"])}
+			elif world_event.is_empty() or int(world_event["id"]) == int(m["id"]):
+				world_event = {}
+			world_event_changed.emit(int(m["op"]), m)
 		NetProtocol.Msg.TRAFFIC:
 			var delays: Dictionary = m["delays"]
 			for id: int in delays:

@@ -13,8 +13,9 @@ const TYPE_OFFROAD := "offroad"
 const TYPE_TIME_ATTACK := "time_attack"
 const TYPE_CONVOY := "convoy"
 const TYPE_RESCUE := "rescue"
+const TYPE_SURVIVAL := "survival"
 const TYPES: Array[String] = [TYPE_SPRINT, TYPE_RALLY, TYPE_DELIVERY, TYPE_CIRCUIT, TYPE_OFFROAD, TYPE_TIME_ATTACK,
-	TYPE_CONVOY, TYPE_RESCUE]
+	TYPE_CONVOY, TYPE_RESCUE, TYPE_SURVIVAL]
 ## Delivery cargo kinds (GDD §8.2): damage sensitivity, speed limit (km/h, 0 = none).
 const CARGO := {
 	"normal": {"sensitivity": 1.0, "max_kmh": 0.0},

@@ -106,7 +106,27 @@ static func render(id: String, seconds_scale: float = 1.0) -> PackedFloat32Array
 			out = tones([[79.0, 0.0, 0.1], [84.0, 0.07, 0.1], [88.0, 0.14, 0.1], [91.0, 0.21, 0.45]], 0.7)
 		"sfx_click":
 			out = tones([[88.0, 0.0, 0.03]], 0.05)
+		"sfx_hit":
+			out = thud(0.35)
 	return out
+
+
+## A hit: low noise burst with a fast decay plus a short knock.
+static func thud(total: float) -> PackedFloat32Array:
+	var tab := _table()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var n := int(total * RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var lp := 0.0
+	var ph := 0.0
+	for i in n:
+		var t := float(i) / float(RATE)
+		lp += (rng.randf_range(-1.0, 1.0) - lp) * 0.08
+		ph += 70.0 * float(TABLE) / float(RATE)
+		buf[i] = exp(-t * 14.0) * (2.2 * lp + 0.5 * tab[int(ph) & (TABLE - 1)])
+	return buf
 
 
 ## Short bell-like notes: [[midi, start_s, length_s], ...] over `total` seconds.

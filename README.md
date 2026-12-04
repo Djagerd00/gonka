@@ -3,7 +3,7 @@
 Кооперативные аркадные покатушки для Android на Godot 4.3+ (GDScript).
 Дизайн-документ — [`docs/GDD.md`](docs/GDD.md) (v1.1). Решения — [`docs/DECISIONS.md`](docs/DECISIONS.md), упрощения — [`docs/CUTS.md`](docs/CUTS.md).
 
-**Состояние:** этапы M0–M8 написаны (каждый — своя ветка `mN-…`, CI зелёный); ждут проверки на телефонах по [`docs/QA_CHECKLIST.md`](docs/QA_CHECKLIST.md). Отчёты — [`docs/reports/`](docs/reports/).
+**Состояние:** этапы M0–M9 написаны (каждый — своя ветка `mN-…`, CI зелёный); ждут проверки на телефонах по [`docs/QA_CHECKLIST.md`](docs/QA_CHECKLIST.md). Отчёты — [`docs/reports/`](docs/reports/).
 
 ## Что нужно
 
@@ -61,6 +61,7 @@ GODOT=/путь/к/godot tools/ci/net_e2e.sh
 - Достижения (`data/achievements.json` = `server/lobby/achievements.json`) и репутация считает лобби; экран «Достижения» в главном меню.
 - Музыка, звуки зон и сигналы заданий синтезируются (`scripts/audio/`), без файлов звуков.
 - Подсказки новичку в первой поездке, редактор расположения кнопок — в настройках.
+- M9: «Погоня дронов» (Survival Drive), события мира, повреждения и ремонт, слипстрим, косметика (спойлеры, наклейки, обвес, неон), вид с капота. Скриншоты — [`docs/media/`](docs/media/).
 
 ## Задания (M3)
 

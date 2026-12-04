@@ -12,6 +12,8 @@ extends RigidBody3D
 signal reset_requested
 ## Emitted by teleport() (respawn / server correction); the net sync marks the next state TELEPORT.
 signal teleported
+## M9: a hard hit added damage (0..100 total).
+signal damaged(total: float, hit: float)
 
 const G := 9.81
 ## Peak friction multiplier on dry asphalt (arcade, > 1 g).
@@ -44,6 +46,13 @@ const NITRO_DRAIN := 33.0
 const NITRO_REGEN := 6.0
 const STUCK_RESET_TIME := 2.5
 const FALL_RESET_Y := -30.0
+## M9 damage (GDD §6.7, P2): a velocity change above IMPACT_DV in one physics step is a
+## hit; damage costs up to 15 % of the drive force at 100.
+const IMPACT_DV := 3.5
+const DAMAGE_PER_DV := 4.0
+const DAMAGE_POWER_LOSS := 0.0015
+## M9 slipstream: up to 35 % less drag and double nitro refill right behind another car.
+const DRAFT_DRAG := 0.35
 
 var def: VehicleDef
 var model: VehicleModel
@@ -71,6 +80,10 @@ var slip_amount := 0.0 # 0..1, tyre squeal
 var body_slip_deg := 0.0
 var steer_angle := 0.0 # radians, positive = right
 var is_drifting := false
+## 0..100, cosmetic smoke + power loss; repaired in the garage.
+var damage := 0.0
+## 0..1, set every frame by Slipstream (world) when right behind another car.
+var draft := 0.0
 
 var _spring_k := 0.0
 var _damper_c := 0.0
@@ -81,6 +94,7 @@ var _stuck_time := 0.0
 var _pending_teleport := false
 var _teleport_xf := Transform3D.IDENTITY
 var _exclude: Array[RID] = []
+var _prev_v := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -127,10 +141,23 @@ func _ready() -> void:
 	_exclude = [get_rid()]
 
 
+func _check_impact(lin_v: Vector3) -> void:
+	if _pending_teleport or _prev_v == Vector3.ZERO:
+		_prev_v = lin_v
+		return
+	var dv := (lin_v - _prev_v).length()
+	_prev_v = lin_v
+	if dv > IMPACT_DV and controls_enabled:
+		var hit := (dv - IMPACT_DV) * DAMAGE_PER_DV
+		damage = minf(100.0, damage + hit)
+		damaged.emit(damage, hit)
+
+
 ## Places the car at `xf` with zero velocity on the next physics step.
 func teleport(xf: Transform3D) -> void:
 	_teleport_xf = xf
 	_pending_teleport = true
+	_prev_v = Vector3.ZERO
 	nitro = maxf(nitro, NITRO_MAX * 0.5)
 	_stuck_time = 0.0
 	if input != null:
@@ -159,6 +186,7 @@ func _physics_process(delta: float) -> void:
 	var ang_v := angular_velocity
 	forward_speed = lin_v.dot(fwd)
 	speed_kmh = absf(forward_speed) * 3.6
+	_check_impact(lin_v)
 
 	# --- input -----------------------------------------------------------
 	input.update_input(delta)
@@ -186,6 +214,7 @@ func _physics_process(delta: float) -> void:
 			brake_amount = throttle
 		else:
 			drive_f = model.drive_force(maxf(forward_speed, 0.0), throttle, nitro_active)
+			drive_f *= 1.0 - damage * DAMAGE_POWER_LOSS
 		brake_amount = maxf(brake_amount, brake)
 
 	# --- nitro -------------------------------------------------------------
@@ -194,7 +223,7 @@ func _physics_process(delta: float) -> void:
 	if nitro_active:
 		nitro = maxf(0.0, nitro - NITRO_DRAIN / eff * delta)
 	elif speed_kmh > 10.0:
-		nitro = minf(NITRO_MAX, nitro + NITRO_REGEN * eff * delta)
+		nitro = minf(NITRO_MAX, nitro + NITRO_REGEN * eff * delta * (1.0 + draft))
 
 	# --- steering ------------------------------------------------------------
 	var mu_ref := MU_BASE * minf(def.grip_front, def.grip_rear)
@@ -296,7 +325,7 @@ func _physics_process(delta: float) -> void:
 	# --- body forces ---------------------------------------------------------
 	var speed := lin_v.length()
 	if speed > 0.01:
-		apply_central_force(-lin_v * speed * model.c_drag)
+		apply_central_force(-lin_v * speed * model.c_drag * (1.0 - DRAFT_DRAG * clampf(draft, 0.0, 1.0)))
 	if grounded_wheels > 0:
 		var roll := model.rolling_resistance(forward_speed) * signf(forward_speed)
 		apply_central_force(-fwd * roll)

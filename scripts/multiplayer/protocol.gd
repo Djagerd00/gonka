@@ -7,7 +7,7 @@ extends RefCounted
 enum Msg {
 	JOIN = 1, STATE = 2, LEAVE = 3, PING = 4, READY = 5, START = 6, MISSION_CMD = 7, CAR = 8,
 	JOIN_OK = 129, JOIN_FAIL = 130, ROSTER = 131, SNAPSHOT = 132, PONG = 133, EVENT = 134, WORLD = 135, STARTED = 136,
-	MISSION = 137, MISSION_EVENT = 138, RESULTS = 139, SECRET = 140, TRAFFIC = 141,
+	MISSION = 137, MISSION_EVENT = 138, RESULTS = 139, SECRET = 140, TRAFFIC = 141, WORLD_EVENT = 142,
 }
 enum Fail { NONE = 0, BAD_VERSION = 1, BAD_TICKET = 2, ROOM_FULL = 3, NO_ROOM = 4, SERVER_FULL = 5, KICKED = 6, TIMEOUT = 7 }
 ## MISSION_GRID: the server puts the car on the start grid (same handling as CORRECTION).
@@ -17,7 +17,8 @@ enum MissionCmd { QUIT = 1, RETRY = 2, DISMISS = 3 }
 enum Flag { THROTTLE = 1, BRAKE = 2, NITRO = 4, DRIFT = 8, GROUNDED = 16, DAMAGE = 32, TELEPORT = 64, REVERSE = 128 }
 enum RoomState { LOBBY = 0, DRIVING = 1 }
 
-const VERSION := 5 # 5 = M7 traffic, NPC racers;  4 = M6 modes (convoy, rescue);  2 = M3 missions, 3 = M4 delivery/circuit/secrets/garage
+## 6 = M9 drones, world events; 5 = M7 traffic, racers; 4 = M6 convoy/rescue; 3 = M4; 2 = M3 missions.
+const VERSION := 6
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 4
 const STATE_HZ := 20 # client -> server (GDD §13.2)
@@ -151,6 +152,10 @@ static func mission_state(st: Dictionary) -> PackedByteArray:
 		w.u8(0)
 	else:
 		w.u8(1).u32(_dm(obj.x)).u32(_dm(obj.y)).u32(_dm(obj.z)).u8(int(st.get("obj_slot", 255)))
+	var chasers: Array = st.get("chasers", [])
+	w.u8(chasers.size())
+	for c: Vector3 in chasers:
+		w.u32(_dm(c.x)).u32(_dm(c.z))
 	return w.bytes()
 
 
@@ -161,6 +166,15 @@ static func _dm(v: float) -> int:
 
 static func _undm(v: int) -> float:
 	return float(v - 0x7FFFFFFF) / 10.0
+
+
+## M9 world event: op 1 = appeared (kind, position, ms left), op 2 = closed (taker slot
+## or 255 when it expired, credits for the taker).
+static func world_event(op: int, ev: Dictionary, left_ms: int = 0) -> PackedByteArray:
+	var pos: Vector3 = ev.get("pos", Vector3.ZERO)
+	return NetWriter.new().u8(Msg.WORLD_EVENT).u8(op).u16(int(ev.get("id", 0)) & 0xFFFF).u8(int(ev.get("kind", 0))) \
+		.u32(_dm(pos.x)).u32(_dm(pos.y)).u32(_dm(pos.z)).u32(clampi(left_ms, 0, 0x7FFFFFFF)).u8(int(ev.get("slot", 255))) \
+		.u16(clampi(int(ev.get("credits", 0)), 0, 65535)).bytes()
 
 
 ## Traffic delays (M7): {npc id: delay ms}. Only NPCs that a player held up.
@@ -248,6 +262,16 @@ static func decode(data: PackedByteArray) -> Dictionary:
 			m["ms"] = r.u32()
 		Msg.RESULTS:
 			_read_results(r, m)
+		Msg.WORLD_EVENT:
+			m["op"] = r.u8()
+			m["id"] = r.u16()
+			m["kind"] = r.u8()
+			var ex := _undm(r.u32())
+			var ey := _undm(r.u32())
+			m["pos"] = Vector3(ex, ey, _undm(r.u32()))
+			m["left_ms"] = r.u32()
+			m["slot"] = r.u8()
+			m["credits"] = r.u16()
 		Msg.TRAFFIC:
 			var d := {}
 			for _i in r.u8():
@@ -342,6 +366,11 @@ static func _read_mission(r: NetReader, m: Dictionary) -> void:
 	if r.u8() == 1:
 		m["obj"] = Vector3(_undm(r.u32()), _undm(r.u32()), _undm(r.u32()))
 		m["obj_slot"] = r.u8()
+	var chasers: Array[Vector3] = []
+	for _i in r.u8():
+		var cx := _undm(r.u32())
+		chasers.append(Vector3(cx, 0.0, _undm(r.u32())))
+	m["chasers"] = chasers
 
 
 static func _read_results(r: NetReader, m: Dictionary) -> void:

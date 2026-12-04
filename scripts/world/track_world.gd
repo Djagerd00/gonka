@@ -27,6 +27,8 @@ var sync: NetCarSync
 var mission_view: MissionView
 var traffic_view: TrafficView
 var sound: SoundDirector
+var car_fx: CarFx
+var _event_beacon: Node3D
 var mission_hud: MissionHud
 var results: ResultsScreen
 var secrets_view: SecretsView
@@ -101,6 +103,10 @@ func _ready() -> void:
 		add_child(sync)
 		sync.setup(Game.net, car, hud)
 		_setup_missions()
+		Game.net.world_event_changed.connect(_on_world_event)
+		if not Game.net.world_event.is_empty():
+			_show_event_beacon(Game.net.world_event["pos"], int(Game.net.world_event["kind"]))
+	_build_car_fx()
 	_apply_settings()
 	Settings.changed.connect(_on_setting_changed)
 	Events.back_requested.connect(_on_back)
@@ -281,6 +287,10 @@ func _swap_car(car_id: String) -> void:
 		traffic_view.target = car
 	if sound != null:
 		sound.car = car
+	if car_fx != null:
+		car_fx.set_car(car)
+		car.damage = float(Game.car_damage.get(car.def.id, 0.0))
+		car.damaged.connect(func(total: float, _hit: float) -> void: Game.car_damage[car_id] = total)
 	if secrets_view != null:
 		secrets_view.set_car(car)
 	if weather != null:
@@ -290,6 +300,31 @@ func _swap_car(car_id: String) -> void:
 
 ## Zone gates (GDD §10.1: Forest from level 3, Mountain from level 8). A boom across the
 ## road while the profile level is too low; without a lobby profile everything is open.
+## M9: slipstream behind any other car, damage smoke and hit sounds.
+func _build_car_fx() -> void:
+	if car == null:
+		return
+	car_fx = CarFx.new()
+	car_fx.name = "CarFx"
+	add_child(car_fx)
+	car_fx.sound = sound
+	car_fx.sources = _other_cars
+	car_fx.set_car(car)
+	car.damage = float(Game.car_damage.get(car.def.id, 0.0))
+	car.damaged.connect(func(total: float, _hit: float) -> void: Game.car_damage[car.def.id] = total)
+
+
+func _other_cars() -> Array:
+	var out: Array = []
+	if sync != null:
+		out.append_array(sync.remote_cars.values())
+	if traffic_view != null:
+		out.append_array(traffic_view.active.values())
+	if mission_view != null:
+		out.append_array(mission_view.racer_nodes())
+	return out
+
+
 ## GDD §9.1: NPC traffic on the map's roads (not on the race tracks).
 func _build_traffic() -> void:
 	if car == null or map.get("roads", []).is_empty():
@@ -621,8 +656,76 @@ func _on_mission_event(kind: int, slot: int, cp: int, _ms: int) -> void:
 			text = tr("MISSION_EV_TOW_BROKEN") % cp
 		Mission.Ev.LAP:
 			text = tr("MISSION_EV_LAP") % (cp + 1) if mine else ""
+		Mission.Ev.CAUGHT:
+			text = tr("MISSION_EV_CAUGHT") if mine else tr("MISSION_EV_CAUGHT_OTHER") % nick
+		Mission.Ev.CHASE:
+			text = tr("MISSION_EV_CHASE") if cp == 0 else ""
 	if text != "":
 		Events.toast.emit(text)
+
+
+## M9 world events (GDD §9.3): a light pillar on the spot, toasts, map dot (MapView).
+func _on_world_event(op: int, ev: Dictionary) -> void:
+	var net: NetClient = Game.net
+	var kind_key := "EVENT_CACHE" if int(ev["kind"]) == WorldEvents.Kind.CACHE else "EVENT_DASH"
+	if op == 1:
+		_show_event_beacon(ev["pos"], int(ev["kind"]))
+		var dist := 0.0
+		if car != null:
+			dist = car.global_position.distance_to(ev["pos"])
+		Events.toast.emit(tr(kind_key) % [roundi(dist), roundi(float(ev["left_ms"]) / 1000.0)])
+		if sound != null:
+			sound.play("sfx_beep")
+		return
+	if _event_beacon != null:
+		_event_beacon.queue_free()
+		_event_beacon = null
+	var slot := int(ev["slot"])
+	if slot == net.slot:
+		Events.toast.emit(tr("EVENT_TAKEN") % int(ev["credits"]))
+		if sound != null:
+			sound.play("sfx_finish")
+	elif slot != 255:
+		Events.toast.emit(tr("EVENT_TAKEN_OTHER") % String(net.player(slot).get("nickname", "?")))
+	else:
+		Events.toast.emit(tr("EVENT_EXPIRED"))
+
+
+func _show_event_beacon(pos: Vector3, kind: int) -> void:
+	if _event_beacon != null:
+		_event_beacon.queue_free()
+	_event_beacon = Node3D.new()
+	_event_beacon.name = "EventBeacon"
+	var col := Color(1.0, 0.55, 0.1) if kind == WorldEvents.Kind.CACHE else Color(1.0, 0.2, 0.6)
+	var pillar := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 1.2
+	cyl.bottom_radius = 1.2
+	cyl.height = 60.0
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(col, 0.35)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	cyl.material = mat
+	pillar.mesh = cyl
+	pillar.position = Vector3(0, 30.0, 0)
+	pillar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_event_beacon.add_child(pillar)
+	var box := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(1.4, 1.0, 1.4)
+	var bmat := StandardMaterial3D.new()
+	bmat.albedo_color = col
+	bmat.emission_enabled = true
+	bmat.emission = col
+	bm.material = bmat
+	box.mesh = bm
+	box.position = Vector3(0, 0.8, 0)
+	_event_beacon.add_child(box)
+	add_child(_event_beacon)
+	var y := heightfield.get_height(pos.x, pos.z) if heightfield != null else pos.y
+	_event_beacon.global_position = Vector3(pos.x, maxf(pos.y, y), pos.z)
 
 
 func _snap_camera_later() -> void:
@@ -696,6 +799,7 @@ func _apply_settings() -> void:
 	if cam != null:
 		cam.distance = clampf(Settings.get_float("camera", "distance"), 6.0, 8.0)
 		cam.auto_return = Settings.get_bool("camera", "auto_return")
+		cam.hood = Settings.get_bool("camera", "hood")
 	if hud != null:
 		hud.apply_settings()
 	var q := Settings.get_string("graphics", "quality")

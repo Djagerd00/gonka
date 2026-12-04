@@ -181,7 +181,9 @@ func _handle(from: int, pkt: PackedByteArray) -> void:
 		NetProtocol.Msg.START:
 			if room.start(from, String(m["map_id"])):
 				Log.info("net", "room %s: drive started on %s" % [room.code, room.map_id])
-				directors[room.code] = MissionDirector.new(room, room.map_id)
+				var new_dir := MissionDirector.new(room, room.map_id)
+				new_dir.events_world = WorldEvents.new(new_dir.roads)
+				directors[room.code] = new_dir
 				traffic[room.code] = TrafficSim.new(TrafficPlan.for_map(room.map_id))
 				_broadcast(room, NetProtocol.started(room.map_id), true)
 		NetProtocol.Msg.CAR:
@@ -258,6 +260,9 @@ func _admit(peer_id: int, identity: String, nickname: String, car_id: String, co
 			_send(peer_id, NetProtocol.mission_state(dir.state()), true)
 			if dir.run != null and dir.run.phase == Mission.Phase.RESULTS:
 				_send(peer_id, NetProtocol.results(dir.run.results), true)
+		if dir != null and dir.events_world != null and not dir.events_world.active.is_empty():
+			var ae := dir.events_world.active
+			_send(peer_id, NetProtocol.world_event(1, ae, int(ae["expires_ms"]) - server_ms()), true)
 		var sim: TrafficSim = traffic.get(code)
 		if sim != null and not sim.delays.is_empty():
 			_send(peer_id, NetProtocol.traffic(sim.all_delays_ms()), true)
@@ -478,6 +483,14 @@ func _flush_mission(room: NetRoom, dir: MissionDirector, now: int) -> void:
 		if slot != null and slot.connected():
 			_send(slot.peer_id, NetProtocol.secret(String(sr["id"]), int(sr["credits"]), bool(sr["duplicate"]), bool(sr["saved"])), true)
 	dir.secret_results.clear()
+	var we := dir.events_world
+	if we != null:
+		for ev: Dictionary in we.spawned:
+			_broadcast(room, NetProtocol.world_event(1, ev, int(ev["expires_ms"]) - server_ms()), true)
+		we.spawned.clear()
+		for ev: Dictionary in we.closed:
+			_broadcast(room, NetProtocol.world_event(2, ev), true)
+		we.closed.clear()
 
 
 ## Saves one player's reward: through the lobby for lobby profiles, otherwise in memory

@@ -581,6 +581,25 @@ func test_offroad_challenge_does_not_punish_leaving_the_road() -> void:
 	check_near(float(h.results["rows"][0]["scores"][3]), 1.0, 0.001, "route score stays 1.0 off the road")
 
 
+## M9 Survival Drive: outrun the drones to the safe zone, or get caught.
+func test_survival_escape_or_caught() -> void:
+	for speed: float in [30.0, 9.0]:
+		var def := _loop_def("survival", {"params": {"chaser_top": 24.0, "chaser_accel": 6.0, "head_start_ms": 3000,
+			"release_every_ms": 2000, "spawn_back": 120.0, "chasers": 2}, "time_limit_s": 300})
+		var h := _solo(def, speed)
+		var run := h.dir.run as MissionSurvival
+		check_eq(run.chasers.size(), 2, "two drones")
+		h.run_until(func() -> bool: return run.elapsed_ms > 6000, 400)
+		var st := NetProtocol.decode(NetProtocol.mission_state(h.dir.state()))
+		check_eq((st["chasers"] as Array).size(), 2, "released drones on the wire")
+		check(h.events.any(func(e: Dictionary) -> bool: return int(e["kind"]) == Mission.Ev.CHASE), "chase event")
+		check(h.run_until(func() -> bool: return not h.results.is_empty(), 4000), "results at %.0f m/s" % speed)
+		var want := Mission.Outcome.SUCCESS if speed > 20.0 else Mission.Outcome.FAIL_CAUGHT
+		check_eq(int(h.results["outcome"]), want, "outcome at %.0f m/s" % speed)
+		var caught := h.events.any(func(e: Dictionary) -> bool: return int(e["kind"]) == Mission.Ev.CAUGHT)
+		check_eq(caught, speed < 20.0, "caught only when slow")
+
+
 func test_convoy_close_succeeds_and_broken_convoy_fails() -> void:
 	for spread: float in [5.0, 30.0]:
 		var def := _loop_def("convoy", {"min_players": 2, "max_players": 2})

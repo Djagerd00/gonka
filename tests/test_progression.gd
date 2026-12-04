@@ -86,3 +86,45 @@ func test_quality_profiles_apply() -> void:
 	light.free()
 	cam.free()
 
+
+
+## M9 slipstream: right behind a car going the same way, fading with distance.
+func test_slipstream_geometry() -> void:
+	var me := Transform3D(Basis.IDENTITY, Vector3.ZERO) # facing -Z
+	var ahead := Transform3D(Basis.IDENTITY, Vector3(0, 0, -8))
+	check(CarFx.draft_from(me, 100.0, [ahead]) > 0.6, "8 m behind: strong draft")
+	check_eq(CarFx.draft_from(me, 40.0, [ahead]), 0.0, "too slow")
+	check_eq(CarFx.draft_from(me, 100.0, [Transform3D(Basis.IDENTITY, Vector3(0, 0, -30))]), 0.0, "too far")
+	check_eq(CarFx.draft_from(me, 100.0, [Transform3D(Basis.IDENTITY, Vector3(3, 0, -8))]), 0.0, "other lane")
+	check_eq(CarFx.draft_from(me, 100.0, [Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, -8))]), 0.0, "oncoming")
+	check_eq(CarFx.draft_from(me, 100.0, [Transform3D(Basis.IDENTITY, Vector3(0, 0, 8))]), 0.0, "behind me")
+
+
+## M9 damage: only hard hits count; power loss is capped at 15 %.
+func test_damage_from_hard_hits() -> void:
+	var car := CarFactory.create(VehicleRegistry.get_def("pico_city"))
+	var hits := []
+	car.damaged.connect(func(_total: float, hit: float) -> void: hits.append(hit))
+	car._check_impact(Vector3(20, 0, 0))
+	car._check_impact(Vector3(18, 0, 0)) # braking: 2 m/s in a step is not a hit
+	check(hits.is_empty() and car.damage == 0.0, "no damage from normal driving")
+	car._check_impact(Vector3(0, 0, 0)) # wall
+	check_near(car.damage, (18.0 - CarController.IMPACT_DV) * CarController.DAMAGE_PER_DV, 0.01, "a crash damages")
+	for _i in 10:
+		car._check_impact(Vector3(25, 0, 0))
+		car._check_impact(Vector3.ZERO + Vector3(0.001, 0, 0))
+	check_eq(car.damage, 100.0, "capped at 100")
+	check_near(1.0 - car.damage * CarController.DAMAGE_POWER_LOSS, 0.85, 0.001, "at most -15 % drive force")
+	car.free()
+
+
+func test_cosmetics_build_for_every_slot() -> void:
+	var def := VehicleRegistry.get_def("kestrel_gt")
+	var all := CarCosmetics.build(def, {"spoiler": "wing", "decal": "number", "kit": "sport", "neon": "cyan"}, Color.RED)
+	check(all.get_node_or_null("CosmeticMesh") != null and all.get_node_or_null("Neon") != null, "meshes and neon")
+	check(all.find_children("*", "Label3D", true, false).size() == 2, "door numbers on both sides")
+	var none := CarCosmetics.build(def, {}, Color.RED)
+	check_eq(none.get_child_count(), 0, "nothing equipped: nothing built")
+	all.free()
+	none.free()
+	check_eq(GarageScreen.repair_cost(40), 320, "repair 8 Cr per %")

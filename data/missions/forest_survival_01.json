@@ -1,0 +1,97 @@
+{
+ "id": "forest_survival_01",
+ "type": "survival",
+ "map": "region",
+ "zone": "forest",
+ "name_key": "MISSION_FOREST_SURVIVAL_01",
+ "min_players": 2,
+ "max_players": 4,
+ "difficulty": 3,
+ "time_limit_s": 135,
+ "gold_time_s": 75,
+ "start": {
+  "road": "coast_hwy",
+  "d": 1000,
+  "radius": 16
+ },
+ "checkpoints": [
+  {
+   "road": "coast_hwy",
+   "d": 1150.0,
+   "radius": 12
+  },
+  {
+   "road": "coast_hwy",
+   "d": 1300.0,
+   "radius": 12
+  },
+  {
+   "road": "coast_hwy",
+   "d": 1450.0,
+   "radius": 12
+  },
+  {
+   "road": "coast_hwy",
+   "d": 1600.0,
+   "radius": 12
+  },
+  {
+   "road": "coast_hwy",
+   "d": 1750.0,
+   "radius": 12
+  },
+  {
+   "road": "coast_hwy",
+   "d": 1900.0,
+   "radius": 12
+  },
+  {
+   "road": "coast_hwy",
+   "d": 2050.0,
+   "radius": 12
+  },
+  {
+   "road": "coast_hwy",
+   "d": 2200.0,
+   "radius": 12
+  },
+  {
+   "road": "coast_hwy",
+   "d": 2350.0,
+   "radius": 12
+  },
+  {
+   "road": "coast_hwy",
+   "d": 2500.0,
+   "radius": 12
+  },
+  {
+   "road": "coast_hwy",
+   "d": 2650.0,
+   "radius": 12
+  },
+  {
+   "road": "coast_hwy",
+   "d": 2800.0,
+   "radius": 12
+  },
+  {
+   "road": "coast_hwy",
+   "d": 2950.0,
+   "radius": 12
+  }
+ ],
+ "rewards": {
+  "base_credits": 400,
+  "base_xp": 140,
+  "base_rep": 32,
+  "rep_type": "street"
+ },
+ "params": {
+  "chaser_top": 31.0,
+  "chaser_accel": 6.0,
+  "head_start_ms": 5000,
+  "release_every_ms": 6000,
+  "spawn_back": 140.0
+ }
+}

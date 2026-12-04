@@ -119,6 +119,10 @@ func _draw() -> void:
 			_dot(Vector3(float(pos[0]), 0, float(pos[1])), SecretsView.STAR, 4.0)
 	if waypoint != Vector3.INF:
 		_dot(waypoint, Color(1, 1, 1), 8.0)
+	# M9: the room's world event (GDD §9.3: shown on the map).
+	if Game.net != null and not Game.net.world_event.is_empty():
+		var pulse := 7.0 + 2.0 * sin(float(Time.get_ticks_msec()) / 200.0)
+		_dot(Game.net.world_event["pos"], Color(1.0, 0.55, 0.1), pulse)
 	for o in others:
 		if is_instance_valid(o) and (o as Node3D).visible:
 			_dot((o as Node3D).global_position, Color(0.4, 0.8, 1.0), 6.0)

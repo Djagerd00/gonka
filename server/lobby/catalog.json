@@ -83,5 +83,26 @@
   "offroad": "#6b8e23",
   "delivery": "#1fd1c1",
   "cooperation": "#ffd700"
+ },
+ "repair_per_pct": 8,
+ "cosmetics": {
+  "spoiler": {
+   "lip": 600,
+   "wing": 1200
+  },
+  "decal": {
+   "stripes": 400,
+   "side": 400,
+   "number": 500
+  },
+  "kit": {
+   "sport": 2000
+  },
+  "neon": {
+   "cyan": 1500,
+   "magenta": 1500,
+   "lime": 1500,
+   "orange": 1500
+  }
  }
 }

@@ -198,8 +198,8 @@ func _refresh_info() -> void:
 	if _owned().has(def.id):
 		var tabs := HBoxContainer.new()
 		tabs.add_theme_constant_override("separation", 8)
-		for t in ["car", "tuning", "paint"]:
-			var b := UiTheme.make_button(tr("GARAGE_TAB_" + t.to_upper()), 150)
+		for t in ["car", "tuning", "paint", "style"]:
+			var b := UiTheme.make_button(tr("GARAGE_TAB_" + t.to_upper()), 140)
 			b.disabled = t == _tab
 			var tt: String = t
 			b.pressed.connect(func() -> void:
@@ -216,6 +216,8 @@ func _refresh_info() -> void:
 			_tuning_tab(def)
 		"paint":
 			_paint_tab(def)
+		"style":
+			_style_tab(def)
 		_:
 			_car_tab(def)
 
@@ -341,6 +343,58 @@ func _paint_tab(def: VehicleDef) -> void:
 		_status.text = tr("GARAGE_NEED_LOBBY")
 
 
+## M9 looks (GDD §6.6 P2): spoiler, decals, body kit, neon. Bought once per car through
+## the lobby, then switched for free; "—" takes the slot off.
+func _style_tab(def: VehicleDef) -> void:
+	var entry := _car_entry(def.id)
+	var owned: Array = entry.get("cosmetics", [])
+	var fit: Dictionary = entry.get("fit", {})
+	var items: Dictionary = _tuning_cfg.get("cosmetics", {})
+	for slot in CarCosmetics.SLOTS:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		var l := UiTheme.make_label(tr("STYLE_" + slot.to_upper()), 22)
+		l.custom_minimum_size = Vector2(170, 0)
+		row.add_child(l)
+		var values: Array = [""]
+		values.append_array((items.get(slot, {}) as Dictionary).keys())
+		for v: String in values:
+			var key := "%s:%s" % [slot, v]
+			var text := tr("STYLE_NONE") if v == "" else tr("STYLE_" + v.to_upper())
+			if v != "" and not owned.has(key):
+				text += " · %d" % int(items[slot][v])
+			var b := UiTheme.make_button(text, 0)
+			b.custom_minimum_size = Vector2(0, 56)
+			b.add_theme_font_size_override("font_size", 18)
+			b.disabled = String(fit.get(slot, "")) == v or not _has_lobby()
+			b.pressed.connect(_style.bind(def.id, slot, v))
+			row.add_child(b)
+		_info.add_child(row)
+	if not _has_lobby():
+		_status.text = tr("GARAGE_NEED_LOBBY")
+
+
+func _style(car_id: String, slot: String, value: String) -> void:
+	await _lobby_call("/v1/garage/cosmetic", {"car_id": car_id, "slot": slot, "value": value}, "GARAGE_DONE_STYLE")
+
+
+## M9: 8 Cr per damage percent (the lobby charges the same, catalog "repair_per_pct").
+static func repair_cost(damage_pct: int) -> int:
+	return clampi(damage_pct, 0, 100) * 8
+
+
+func _repair(car_id: String, dmg: int) -> void:
+	if _has_lobby():
+		await _lobby_call("/v1/garage/repair", {"car_id": car_id, "damage": dmg}, "GARAGE_DONE_REPAIR")
+		if not _status.text.begins_with(tr("GARAGE_DONE_REPAIR")):
+			return
+	else:
+		_status.text = tr("GARAGE_DONE_REPAIR")
+	Game.car_damage.erase(car_id)
+	_tuned = true
+	_show_car(car_id)
+
+
 func _tune(car_id: String, part: String, value: Variant) -> void:
 	await _lobby_call("/v1/garage/tune", {"car_id": car_id, "part": part, "value": value}, "GARAGE_DONE_TUNE")
 
@@ -407,6 +461,12 @@ func _car_tab(def: VehicleDef) -> void:
 			var sell := UiTheme.make_button(tr("GARAGE_SELL") % roundi(def.price * 0.5), 260)
 			sell.pressed.connect(_garage.bind("sell", def.id))
 			buttons.add_child(sell)
+		var dmg := roundi(float(Game.car_damage.get(def.id, 0.0)))
+		if dmg > 0:
+			var cost := repair_cost(dmg) if _has_lobby() else 0
+			var fix := UiTheme.make_button(tr("GARAGE_REPAIR") % [dmg, cost], 300)
+			fix.pressed.connect(_repair.bind(def.id, dmg))
+			buttons.add_child(fix)
 	else:
 		var buy := UiTheme.make_button(tr("GARAGE_BUY") % def.price, 300)
 		buy.disabled = not _has_lobby()

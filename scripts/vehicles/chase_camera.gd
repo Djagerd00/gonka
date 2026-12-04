@@ -15,6 +15,8 @@ const RETURN_DELAY := 2.0
 var target: CarController
 var distance := 7.0
 var auto_return := true
+## M9: view from the hood (no orbit, follows the body's pitch and roll).
+var hood := false
 var camera: Camera3D
 
 var _arm: SpringArm3D
@@ -69,6 +71,9 @@ func snap() -> void:
 func _physics_process(delta: float) -> void:
 	if target == null or not is_instance_valid(target):
 		return
+	if hood:
+		_hood_view(delta)
+		return
 	var want_pos := target.global_position + Vector3(0.0, PIVOT_HEIGHT, 0.0)
 	global_position = global_position.lerp(want_pos, clampf(delta * 14.0, 0.0, 1.0))
 	if target.forward_speed > -1.0 or target.speed_kmh < 4.0:
@@ -87,6 +92,19 @@ func _physics_process(delta: float) -> void:
 	if target.nitro_active:
 		want_fov += FOV_NITRO
 	_fov = lerpf(_fov, want_fov, clampf(delta * 3.0, 0.0, 1.0))
+	camera.fov = _fov
+
+
+func _hood_view(delta: float) -> void:
+	var b := target.def.body_size
+	var c := target.def.body_center
+	var eye := Vector3(0.0, c.y + b.y * 0.5 + 0.05, -b.z * 0.18)
+	global_transform = target.global_transform.translated_local(eye)
+	_arm.spring_length = 0.0
+	_arm.rotation = Vector3.ZERO
+	var speed_ratio := clampf(target.speed_kmh / maxf(target.def.top_speed_kph, 1.0), 0.0, 1.0)
+	_fov = lerpf(_fov, lerpf(FOV_MIN, FOV_MAX, speed_ratio) + (FOV_NITRO if target.nitro_active else 0.0),
+		clampf(delta * 3.0, 0.0, 1.0))
 	camera.fov = _fov
 
 

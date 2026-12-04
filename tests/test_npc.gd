@@ -130,3 +130,45 @@ func test_racer_mistakes_cost_time() -> void:
 		clean.step(0.05, -INF)
 		sloppy.step(0.05, -INF)
 	check(sloppy.d < clean.d - 20.0, "mistakes lose ground (%.0f m)" % (clean.d - sloppy.d))
+
+
+## M9 world events (GDD §9.3): one at a time, near a player, on a road; first one there
+## takes it; expires; not while a mission runs.
+func test_world_events_spawn_take_and_expire() -> void:
+	var roads := MissionRegistry.roads_for("region")
+	var we := WorldEvents.new(roads, 42)
+	we.min_gap_ms = 1000
+	we.max_gap_ms = 1000
+	var p := roads.road("coast_hwy").point_at(1500.0)
+	var players := [{"slot": 0, "identity": "dev:a", "pos": p}]
+	we.tick(0, players, false)
+	we.tick(900, players, false)
+	check(we.spawned.is_empty(), "nothing before the gap")
+	we.tick(1000, players, true)
+	check(we.spawned.is_empty(), "nothing while a mission runs")
+	we.tick(1100, players, false)
+	check_eq(we.spawned.size(), 1, "one event")
+	var ev: Dictionary = we.spawned[0]
+	var pos: Vector3 = ev["pos"]
+	var flat := Vector2(pos.x - p.x, pos.z - p.z).length()
+	check(flat > 120.0 and flat < 460.0, "250-450 m along the road (%.0f m straight)" % flat)
+	check(roads.off_road_distance(pos) < 0.5, "on the road")
+	we.tick(1200, players, false)
+	check_eq(we.spawned.size(), 1, "max one active")
+	we.on_state(0, "dev:a", p, 1300)
+	check(we.closed.is_empty(), "far away: nothing")
+	we.on_state(0, "dev:a", pos + Vector3(3, 0, 3), 1400)
+	check_eq(we.closed.size(), 1, "taken")
+	check_eq(int(we.closed[0]["slot"]), 0, "by slot 0")
+	check_eq(we.reward_jobs.size(), 1, "reward through the lobby")
+	check(bool(we.reward_jobs[0]["secret"]) and String(we.reward_jobs[0]["nonce"]).begins_with("event:"), "no anti-farm, event nonce")
+	check(we.active.is_empty(), "closed")
+	we.tick(2400, players, false)
+	check_eq(we.spawned.size(), 2, "the next one after the gap")
+	var exp := int(we.active["expires_ms"])
+	we.tick(exp, players, false)
+	check_eq(int(we.closed[1]["slot"]), 255, "expired")
+	var m := NetProtocol.decode(NetProtocol.world_event(1, we.spawned[1], 5000))
+	check_eq(int(m["kind"]), int(we.spawned[1]["kind"]), "kind on the wire")
+	check(Vector3(m["pos"]).distance_to(we.spawned[1]["pos"]) < 0.2, "position on the wire")
+	check_eq(int(m["left_ms"]), 5000, "time left")

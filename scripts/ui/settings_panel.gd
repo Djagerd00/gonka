@@ -91,6 +91,8 @@ func _build() -> void:
 		func(v: float) -> void: Settings.set_value("camera", "distance", v))
 	_check_row("SET_CAMERA_AUTO", Settings.get_bool("camera", "auto_return"),
 		func(on: bool) -> void: Settings.set_value("camera", "auto_return", on))
+	_check_row("SET_CAMERA_HOOD", Settings.get_bool("camera", "hood"),
+		func(on: bool) -> void: Settings.set_value("camera", "hood", on))
 
 	_section("SET_SOUND")
 	_slider_row("SET_MASTER_VOLUME", 0.0, 1.0, 0.05, Settings.get_float("audio", "master"),

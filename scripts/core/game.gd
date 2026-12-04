@@ -3,7 +3,7 @@ extends Node
 ## the long-lived online objects (NetClient, ProfileClient, optional LAN NetServer),
 ## which must survive scene changes.
 
-const VERSION := "0.8.0-m8"
+const VERSION := "0.9.0-m9"
 const SCENE_MENU := "res://scenes/ui/main_menu.tscn"
 const SCENE_TEST_TRACK := "res://scenes/world/test_track.tscn"
 ## The drive world (M4): one scene, the map comes from world_map.
@@ -28,6 +28,8 @@ var net: NetClient
 var profile: ProfileClient
 ## Server running inside this app ("host on this phone", LAN). Null otherwise.
 var lan_server: NetServer
+## M9: damage of each car this session (0..100), repaired in the garage.
+var car_damage := {}
 ## Message for the online menu after a failed join / lost connection.
 var online_notice := ""
 
@@ -123,7 +125,7 @@ func car_color() -> Color:
 func car_setup(car_id: String) -> Dictionary:
 	var def := VehicleRegistry.get_def(car_id)
 	var paint := def.color_slots[0] if def != null and def.color_slots.size() > 0 else Color.WHITE
-	var out := {"tuning": {}, "paint": paint, "rims": 0}
+	var out := {"tuning": {}, "paint": paint, "rims": 0, "fit": {}}
 	if profile == null:
 		return out
 	for c: Dictionary in profile.profile.get("cars", []):
@@ -132,6 +134,7 @@ func car_setup(car_id: String) -> Dictionary:
 			if String(c.get("paint", "")).begins_with("#"):
 				out["paint"] = Color(String(c["paint"]))
 			out["rims"] = int(c.get("rims", 0))
+			out["fit"] = c.get("fit", {})
 	return out
 
 

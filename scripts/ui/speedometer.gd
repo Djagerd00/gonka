@@ -10,6 +10,8 @@ var _shown_speed := -1
 var _shown_gear := 0
 var _shown_nitro := -1.0
 var _arc := 0.0
+var _shown_draft := false
+var _shown_damage := 0
 
 
 func _ready() -> void:
@@ -24,7 +26,12 @@ func _process(delta: float) -> void:
 	var arc_target := clampf(car.speed_kmh / maxf(car.def.top_speed_kph * 1.1, 1.0), 0.0, 1.0)
 	_arc = lerpf(_arc, arc_target, clampf(delta * 10.0, 0.0, 1.0))
 	var nitro := car.nitro / CarController.NITRO_MAX
-	if speed != _shown_speed or car.gear != _shown_gear or absf(nitro - _shown_nitro) > 0.01 or absf(_arc - arc_target) > 0.002:
+	var draft := car.draft > 0.3
+	var dmg := int(car.damage / 10.0) * 10
+	if (speed != _shown_speed or car.gear != _shown_gear or absf(nitro - _shown_nitro) > 0.01 or absf(_arc - arc_target) > 0.002
+			or draft != _shown_draft or dmg != _shown_damage):
+		_shown_draft = draft
+		_shown_damage = dmg
 		_shown_speed = speed
 		_shown_gear = car.gear
 		_shown_nitro = nitro
@@ -55,3 +62,10 @@ func _draw() -> void:
 	var fill := bar
 	fill.size.x = bw * clampf(_shown_nitro, 0.0, 1.0)
 	draw_rect(fill, Color(0.35, 0.85, 1.0, 0.95))
+	# M9: slipstream and damage notes above the dial.
+	if _shown_draft:
+		draw_string(font, Vector2(0.0, c.y - r - 18.0), tr("HUD_SLIPSTREAM"), HORIZONTAL_ALIGNMENT_CENTER, size.x, 20,
+			Color(0.35, 0.85, 1.0))
+	if _shown_damage >= 30:
+		draw_string(font, Vector2(0.0, c.y + r + 34.0), tr("HUD_DAMAGE") % _shown_damage, HORIZONTAL_ALIGNMENT_CENTER, size.x, 18,
+			Color(1.0, 0.55, 0.4))

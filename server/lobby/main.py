@@ -15,7 +15,7 @@ from config import Config
 from db import Database
 from service import GameServer, Lobby, LobbyError
 
-VERSION = "3"  # 3 = M8: achievements, reputation levels; 2 = M3: rewards
+VERSION = "4"  # 4 = M9: cosmetics, repair; 3 = M8: achievements, reputation levels; 2 = M3: rewards
 
 
 class ProfileIn(BaseModel):
@@ -49,6 +49,17 @@ class TuneIn(BaseModel):
     car_id: str = Field(min_length=1, max_length=32)
     part: str = Field(min_length=1, max_length=20)
     value: int | float | str
+
+
+class CosmeticIn(BaseModel):
+    car_id: str = Field(min_length=1, max_length=32)
+    slot: str = Field(min_length=1, max_length=16)
+    value: str = Field(default="", max_length=16)
+
+
+class RepairIn(BaseModel):
+    car_id: str = Field(min_length=1, max_length=32)
+    damage: int = Field(ge=0, le=100)
 
 
 class PaintIn(BaseModel):
@@ -157,6 +168,14 @@ def create_app(config: Config | None = None) -> FastAPI:
     @app.post("/v1/garage/paint")
     def garage_paint(body: PaintIn, token: str = Depends(bearer)) -> dict:
         return lobby.paint_car(token, body.car_id, body.color, body.rims)
+
+    @app.post("/v1/garage/cosmetic")
+    def garage_cosmetic(body: CosmeticIn, token: str = Depends(bearer)) -> dict:
+        return lobby.cosmetic_car(token, body.car_id, body.slot, body.value)
+
+    @app.post("/v1/garage/repair")
+    def garage_repair(body: RepairIn, token: str = Depends(bearer)) -> dict:
+        return lobby.repair_car(token, body.car_id, body.damage)
 
     @app.post("/internal/owns", dependencies=[Depends(server_auth)])
     def owns(body: OwnsIn) -> dict:

@@ -13,14 +13,14 @@ extends RefCounted
 ## A player who breaks that rule is out of the run without a reward.
 
 enum Phase { IDLE = 0, LOBBY = 1, COUNTDOWN = 2, RUNNING = 3, FINISHING = 4, RESULTS = 5, CLEANUP = 6 }
-enum Outcome { NONE = 0, SUCCESS = 1, FAIL_TIME = 2, FAIL_TEAM = 3 }
+enum Outcome { NONE = 0, SUCCESS = 1, FAIL_TIME = 2, FAIL_TEAM = 3, FAIL_CAUGHT = 4 }
 enum Ev {
 	CHECKPOINT = 1, FINISHED = 2, GO = 3, REJECTED = 4, PAIRED = 5,
 	PAUSED = 6, RESUMED = 7, ABORTED = 8, DROPPED = 9, CARGO_BROKEN = 10, LAP = 11,
-	CONVOY_WARN = 12, TOW_ATTACHED = 13, TOW_BROKEN = 14, RECORD = 15,
+	CONVOY_WARN = 12, TOW_ATTACHED = 13, TOW_BROKEN = 14, RECORD = 15, CAUGHT = 16, CHASE = 17,
 }
 ## Player bits in the state message.
-enum Bit { IN_TEAM = 1, IN_ZONE = 2, FINISHED = 4, DROPPED = 8, IN_PAIR = 16, REJECTED = 32 }
+enum Bit { IN_TEAM = 1, IN_ZONE = 2, FINISHED = 4, DROPPED = 8, IN_PAIR = 16, REJECTED = 32, CAUGHT = 64 }
 ## Result row status.
 enum Status { OK = 0, DNF = 1, QUIT = 2, REJECTED = 3, BROKEN = 4 }
 
@@ -217,6 +217,8 @@ func state() -> Dictionary:
 			bits |= Bit.REJECTED
 		if _mode_in_pair(m):
 			bits |= Bit.IN_PAIR
+		if bool(m.extra.get("caught", false)):
+			bits |= Bit.CAUGHT
 		players.append({"slot": sid, "next": m.next_cp, "bits": bits, "finish_ms": m.finish_ms, "cargo": _mode_cargo(m)})
 	for sid in _zone_slots:
 		if not seen.has(sid):
@@ -225,7 +227,7 @@ func state() -> Dictionary:
 		"phase": phase, "mission_id": def.id, "run_id": run_id, "elapsed_ms": elapsed_ms,
 		"countdown_ms": countdown_left_ms, "paused": paused, "pause_left_ms": maxi(0, PAUSE_MAX_MS - pause_ms),
 		"team_next": _mode_team_next(), "paired_hold_ms": _mode_hold_ms(), "outcome": outcome, "players": players,
-		"obj": _mode_obj(), "obj_slot": _mode_obj_slot(), "racers": _mode_racers(),
+		"obj": _mode_obj(), "obj_slot": _mode_obj_slot(), "racers": _mode_racers(), "chasers": _mode_chasers(),
 	}
 
 
@@ -657,6 +659,11 @@ func _mode_obj() -> Vector3:
 ## Slot that has the object (rescue: the tow car), 255 = nobody.
 func _mode_obj_slot() -> int:
 	return 255
+
+
+## Survival chasers for the wire: world positions (y is ignored, M9).
+func _mode_chasers() -> Array:
+	return []
 
 
 ## NPC racers for the wire: [{"d": metres along the road, "v": m/s}] (circuit, M7).

@@ -27,6 +27,9 @@ var _roads: RoadIndex
 ## M7: NPC racers of a circuit (visual only, like ghosts: they do not collide).
 var _racers: Array[Node3D] = []
 var _racer_d: Array[float] = []
+## M9: Survival interceptor drones (visual; the server decides who is caught).
+var _drones: Array[Node3D] = []
+var _drone_t := 0.0
 
 
 func setup(p_net: NetClient, map_id: String) -> void:
@@ -96,6 +99,7 @@ func _process(delta: float) -> void:
 	if net == null:
 		return
 	_update_racers(delta)
+	_update_drones(delta)
 	var obj: Vector3 = net.mission.get("obj", Vector3.INF)
 	var show := obj != Vector3.INF and net.mission_phase() == Mission.Phase.RUNNING
 	if not show:
@@ -160,6 +164,81 @@ func _update_racers(delta: float) -> void:
 		var side := -MissionDef.GRID_SIDE if k % 2 == 0 else MissionDef.GRID_SIDE
 		var p := line.point_at(_racer_d[k]) + h.cross(Vector3.UP).normalized() * side
 		model.global_transform = Transform3D(Basis.looking_at(h, Vector3.UP), p + Vector3.UP * 0.45)
+
+
+func _update_drones(delta: float) -> void:
+	var list: Array = net.mission.get("chasers", [])
+	var phase := net.mission_phase()
+	if phase != Mission.Phase.COUNTDOWN and phase != Mission.Phase.RUNNING and phase != Mission.Phase.FINISHING:
+		list = []
+	_drone_t += delta
+	while _drones.size() < list.size():
+		var d := _drone_model()
+		add_child(d)
+		_drones.append(d)
+	for k in _drones.size():
+		var d := _drones[k]
+		d.visible = k < list.size()
+		if not d.visible:
+			continue
+		var target: Vector3 = list[k]
+		var ground := 0.0
+		if _roads != null:
+			var near := _roads.nearest(target)
+			ground = (near["point"] as Vector3).y
+		target.y = ground + 5.0 + 0.4 * sin(_drone_t * 2.0 + float(k))
+		if d.position.distance_to(target) > 60.0:
+			d.position = target
+		var step := d.position.lerp(target, clampf(delta * 4.0, 0.0, 1.0))
+		var move := step - d.position
+		d.position = step
+		if Vector2(move.x, move.z).length() > 0.01:
+			d.rotation.y = lerp_angle(d.rotation.y, atan2(-move.x, -move.z), clampf(delta * 6.0, 0.0, 1.0))
+		var blink := fmod(_drone_t * 3.0, 1.0) < 0.5
+		(d.get_node("Red") as OmniLight3D).visible = blink
+		(d.get_node("Blue") as OmniLight3D).visible = not blink
+
+
+static func _drone_model() -> Node3D:
+	var root := Node3D.new()
+	root.name = "Drone"
+	var body := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(1.2, 0.35, 1.6)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.12, 0.13, 0.16)
+	mat.metallic = 0.4
+	bm.material = mat
+	body.mesh = bm
+	root.add_child(body)
+	var rotor := CylinderMesh.new()
+	rotor.top_radius = 0.55
+	rotor.bottom_radius = 0.55
+	rotor.height = 0.04
+	var rm := StandardMaterial3D.new()
+	rm.albedo_color = Color(0.6, 0.65, 0.7, 0.5)
+	rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rotor.material = rm
+	for x: float in [-0.9, 0.9]:
+		for z: float in [-1.0, 1.0]:
+			var r := MeshInstance3D.new()
+			r.mesh = rotor
+			r.position = Vector3(x, 0.22, z)
+			root.add_child(r)
+	for pair: Array in [["Red", Color(1, 0.1, 0.1), -0.4], ["Blue", Color(0.2, 0.4, 1), 0.4]]:
+		var l := OmniLight3D.new()
+		l.name = String(pair[0])
+		l.light_color = pair[1]
+		l.light_energy = 3.0
+		l.omni_range = 6.0
+		l.position = Vector3(float(pair[2]), -0.2, 0.0)
+		root.add_child(l)
+	return root
+
+
+## NPC racer models currently shown (for slipstream).
+func racer_nodes() -> Array:
+	return _racers.filter(func(n: Node3D) -> bool: return n.visible)
 
 
 ## A car body with four wheels (no physics).

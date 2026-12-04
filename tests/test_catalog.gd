@@ -59,6 +59,11 @@ func test_tuning_prices_match_the_lobby() -> void:
 	check_eq((local.get("palette", []) as Array).size(), 16, "palette of 16 colours (GDD §6.6)")
 	check_eq(CarMeshGen.RIMS.size(), int(local["rims"]), "every rim style has a mesh")
 	check_eq(JSON.stringify(cat.get("rep_paints")), JSON.stringify(local.get("rep_paints")), "reputation paints")
+	check_eq(JSON.stringify(cat.get("cosmetics")), JSON.stringify(local.get("cosmetics")), "cosmetic prices (M9)")
+	check_eq(int(cat.get("repair_per_pct", 0)), GarageScreen.repair_cost(1), "repair price per percent")
+	for slot: String in (local["cosmetics"] as Dictionary):
+		check(CarCosmetics.SLOTS.has(slot), "cosmetic slot %s is built" % slot)
+	check_eq((local["cosmetics"]["neon"] as Dictionary).keys(), CarCosmetics.NEON.keys(), "neon colours")
 	for hex: String in (local["rep_paints"] as Dictionary).values():
 		check(not (local["palette"] as Array).has(hex), "special paint %s is not in the free palette" % hex)
 

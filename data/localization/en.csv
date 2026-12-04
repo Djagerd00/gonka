@@ -410,3 +410,37 @@ MISSION_FOREST_CIRCUIT_01,Gravel Ring
 MISSION_FOREST_DELIVERY_01,Parcel to the Camp
 MISSION_MOUNTAIN_RALLY_01,Ice Rally
 MISSION_MOUNTAIN_CONVOY_01,Convoy Downhill
+HUD_SLIPSTREAM,SLIPSTREAM
+HUD_DAMAGE,Damage %d %%
+GARAGE_REPAIR,Repair %d %% for %d Cr
+GARAGE_DONE_REPAIR,Car repaired
+GARAGE_ERR_NOTHING_TO_REPAIR,Nothing to repair
+GARAGE_TAB_STYLE,Style
+STYLE_SPOILER,Spoiler
+STYLE_DECAL,Decals
+STYLE_KIT,Body kit
+STYLE_NEON,Neon
+STYLE_NONE,—
+STYLE_LIP,Lip
+STYLE_WING,Wing
+STYLE_STRIPES,Stripes
+STYLE_SIDE,Side
+STYLE_NUMBER,Number
+STYLE_SPORT,Sport
+STYLE_CYAN,Cyan
+STYLE_MAGENTA,Magenta
+STYLE_LIME,Lime
+STYLE_ORANGE,Orange
+GARAGE_DONE_STYLE,Style updated
+GARAGE_ERR_BAD_COSMETIC,No such part
+MISSION_FOREST_SURVIVAL_01,Drone Chase
+MISSION_EV_CAUGHT,A drone caught you!
+MISSION_EV_CAUGHT_OTHER,Drone caught %s
+MISSION_EV_CHASE,Interceptor drones are up!
+RESULTS_OUTCOME_4,Everyone was caught
+EVENT_CACHE,Event: a cargo cache %d m away! First one there takes it (%d s)
+EVENT_DASH,"Event: a spontaneous dash! The point is %d m away, %d s to get there"
+EVENT_TAKEN,The event is yours! +%d Cr
+EVENT_TAKEN_OTHER,%s got there first
+EVENT_EXPIRED,The event is over
+SET_CAMERA_HOOD,Hood view

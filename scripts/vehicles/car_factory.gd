@@ -33,6 +33,9 @@ static func create(def: VehicleDef, opts: Dictionary = {}) -> CarController:
 		body = CarMeshGen.build_body(def, paint, trim)
 	body.name = "Body"
 	car.add_child(body)
+	var fit: Dictionary = opts.get("fit", {})
+	if not fit.is_empty() and def.mesh_scene == null:
+		body.add_child(CarCosmetics.build(def, fit, paint))
 
 	var wheel_mesh := CarMeshGen.wheel_mesh(def.wheel_radius, def.wheel_width, int(opts.get("rims", 0)))
 	var hz := def.wheelbase * 0.5
