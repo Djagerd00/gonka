@@ -75,7 +75,9 @@ extends Resource
 
 @export_group("Audio")
 ## cylinders, harmonics[], lope, noise, volume — see scripts/vehicles/engine_audio.gd.
-@export var engine_sound_profile: Dictionary = {"cylinders": 4, "harmonics": [1.0, 0.5, 0.3, 0.18], "lope": 0.1, "noise": 0.06, "volume": 1.0}
+@export var engine_sound_profile: Dictionary = {
+	"cylinders": 4, "harmonics": [1.0, 0.5, 0.3, 0.18], "lope": 0.1, "noise": 0.06, "volume": 1.0,
+}
 
 
 func validate() -> PackedStringArray:

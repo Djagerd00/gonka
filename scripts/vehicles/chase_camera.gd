@@ -15,9 +15,9 @@ const RETURN_DELAY := 2.0
 var target: CarController
 var distance := 7.0
 var auto_return := true
+var camera: Camera3D
 
 var _arm: SpringArm3D
-var camera: Camera3D
 var _yaw := 0.0
 var _orbit_yaw := 0.0
 var _orbit_pitch := 0.0
